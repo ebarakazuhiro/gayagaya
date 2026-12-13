@@ -55,6 +55,11 @@
   box-sizing: border-box;
 }
 
+/* 狭い窓ではページ全体が流れる。キーボードで移った先の部品が、上端の帯の裏に隠れないようにする。 */
+html {
+  scroll-padding-top: var(--titlebar-height);
+}
+
 body {
   margin: 0;
   background: var(--bg);
