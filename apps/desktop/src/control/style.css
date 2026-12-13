@@ -39,6 +39,8 @@
   --text-lg: 18px;
   --text-xl: 24px;
 
+  /* タイトルバーを出さない窓で、信号ボタンに内容がかからない上端の高さ。ドラッグできる帯の高さでもある。 */
+  --titlebar-height: 40px;
   --side-width: 384px;
   --people-width: 200px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -67,13 +69,24 @@ body {
   outline-offset: 2px;
 }
 
+/* 上端の帯。窓をつかんで動かせる。内容はこの下から始まるので、帯の中に操作部品は無い。 */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: var(--titlebar-height);
+  background: var(--bg);
+  -webkit-app-region: drag;
+}
+
 /* 画面は 2 列。左は参加の案内と操作 (カードはここだけ)、右はコメントと人で、右だけが中で流れる。 */
 #app {
   display: grid;
   grid-template-columns: var(--side-width) minmax(0, 1fr);
   gap: var(--space-6);
   height: 100vh;
-  padding: var(--space-5) var(--space-6);
+  padding: var(--titlebar-height) var(--space-6) var(--space-5);
 }
 
 .side {

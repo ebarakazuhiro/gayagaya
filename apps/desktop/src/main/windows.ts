@@ -8,12 +8,16 @@ const webPreferences = {
   sandbox: true,
 } as const;
 
-/** 操作窓を作る。通常の窓。 */
+/**
+ * 操作窓を作る。タイトルバーは出さず、信号ボタンだけを内容の上に浮かせる。
+ * 内容を信号ボタンから避ける高さと、上端でドラッグする帯は `control/style.css` の `--titlebar-height`。
+ */
 export const createControlWindow = (): BrowserWindow => {
   const win = new BrowserWindow({
     width: 1100,
     height: 800,
     title: "gayagaya",
+    titleBarStyle: "hiddenInset",
     webPreferences,
   });
 
