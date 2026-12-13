@@ -242,7 +242,7 @@ apps/desktop/             twin と同じ形
   src/declarations.d.ts   Forge Vite plugin と GAYAGAYA_SERVER_URL の定数の宣言
   src/shared/types.ts     main と renderer の間で共有する型 (ルームの状態、イベント、API)
   src/shared/canCreateRoom.ts  今の状態から新しいルームを作ってよいかの判定 (純粋関数。main の状態機械と操作窓のボタンが同じものを使う。→ 8.3)
-  src/main/windows.ts     オーバーレイ窓と操作窓の生成 (オーバーレイ窓だけ `autoplayPolicy` を明示。→ 8.9)
+  src/main/windows.ts     オーバーレイ窓と操作窓の生成 (オーバーレイ窓だけ `autoplayPolicy` を明示。→ 8.9。操作窓は `titleBarStyle: "hiddenInset"` でタイトルバーを出さず、信号ボタンだけを内容の上に浮かせる)
   src/main/appMenu.ts     アプリのメニュー。既定のメニューから Help を除き、About の下に「Check for Updates…」を足す。押すと、最新リリースのページをブラウザで開くだけ (アプリは新しい版の有無を確かめず、通信先も増やさない)
   src/shared/overlaySound.ts  オーバーレイ窓で効果音を鳴らしてよいかの判定 (純粋関数、テスト対象。→ 8.9)
   src/main/roomController.ts  ルームの状態・記録・接続を持つ main の唯一の持ち主 (→ 8.3、8.4)
@@ -280,6 +280,7 @@ apps/desktop/             twin と同じ形
     index.html / style.css
   src/control/            操作窓の renderer
     main.ts               状態の保持と、ボタンの組み立て
+    style.css             `--titlebar-height` の分だけ内容を下げて信号ボタンを避け、その上端の帯 (操作部品は置かない) を窓のドラッグ領域にする
     state.ts              イベントの適用と、ユーザーごとの合計の計算 (純粋関数、テスト対象)
     roomPanel.ts          ルーム欄 (状態ごとの表示、参加用 URL、期限、ボタン)
     qr.ts                 参加用 URL の QR コード (SVG)
@@ -1033,7 +1034,7 @@ macOS では窓を全部閉じてもアプリは終わらず、コメントの�
 
 ### 8.3 操作窓とルームの状態
 
-通常の窓 (1100 × 800)。上から、ルーム欄、メッセージ、オーバーレイの表示と効果音の切り替え、コメント一覧とユーザー一覧を置く。
+タイトルバーを出さない窓 (1100 × 800。信号ボタンだけを内容の上に浮かせ、上端の帯をつかんで動かす)。上から、ルーム欄、メッセージ、オーバーレイの表示と効果音の切り替え、コメント一覧とユーザー一覧を置く。
 サーバーの URL や鍵の入力欄は無い (接続先はビルドで決まる。→ 9)。
 
 - ルーム欄は、ルームの状態に応じて変わる (下の表)。ルームが動いている間は、状態の表示 (Connecting… / Connected / Disconnected (reconnecting…))、
