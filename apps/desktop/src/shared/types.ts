@@ -35,7 +35,7 @@ export type RoomState = Readonly<
 /** 操作窓から送る出題。main が検証し直す。 */
 export type QuizStartInput = Readonly<{
   question: string;
-  /** A, B, C, D の順に 4 つ。 */
+  /** A から順に 2〜4 つ。この数が出題の選択肢の数になる。 */
   choices: readonly string[];
   correct: QuizChoice;
 }>;
@@ -45,7 +45,7 @@ export type PreparedQuiz = Readonly<{
   /** 一覧の中での目印。出題ごとに作り直す通信用の出題 ID とは別のもの (同じ問題を 2 回出しても答えが混ざらない)。 */
   id: string;
   question: string;
-  /** A, B, C, D の順に 4 つ。 */
+  /** A から順に 2〜4 つ。この数が出題の選択肢の数になる。 */
   choices: readonly string[];
   correct: QuizChoice;
 }>;

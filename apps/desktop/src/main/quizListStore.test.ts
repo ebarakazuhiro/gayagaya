@@ -40,6 +40,14 @@ describe("createQuizListStore", () => {
     ]);
   });
 
+  it("選択肢の数を決める前に保存した 4 択の一覧も、そのまま読める。2 択と 3 択も読める", async () => {
+    const old = { id: "old", question: "q", choices: ["a", "b", "c", "d"], correct: "D" };
+    const two = { id: "two", question: "q", choices: ["はい", "いいえ"], correct: "B" };
+    const three = { id: "three", question: "q", choices: ["a", "b", "c"], correct: "C" };
+    await fs.writeFile(file, JSON.stringify({ quizzes: [old, two, three] }));
+    expect(await createQuizListStore(file, mainDictionaries.en).load()).toEqual([old, two, three]);
+  });
+
   it("保存先の dir が無くても作って書く。ファイルは本人だけが読み書きできる", async () => {
     const nested = path.join(dir, "nested", "quizzes.json");
     await createQuizListStore(nested, mainDictionaries.en).save([quiz("a")]);
@@ -56,7 +64,9 @@ describe("createQuizListStore", () => {
 
   it.each([
     ["形が違う", { quizzes: "x" }],
-    ["選択肢が 3 つ", { quizzes: [{ ...quiz("a"), choices: ["1", "2", "3"] }] }],
+    ["選択肢が 1 つ", { quizzes: [{ ...quiz("a"), choices: ["1"], correct: "A" }] }],
+    ["選択肢が 5 つ", { quizzes: [{ ...quiz("a"), choices: ["1", "2", "3", "4", "5"] }] }],
+    ["正解が選択肢の数の外", { quizzes: [{ ...quiz("a"), choices: ["1", "2"], correct: "C" }] }],
     ["正解が A〜D ではない", { quizzes: [{ ...quiz("a"), correct: "E" }] }],
     ["ID が空", { quizzes: [{ ...quiz("a"), id: "" }] }],
   ])("%s ファイルは壊れているものとして扱う", async (_name, content) => {

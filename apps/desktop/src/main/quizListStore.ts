@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import * as v from "valibot";
-import { quizFieldsSchema } from "../shared/quizInput";
+import { isCorrectWithinChoices, quizFieldEntries } from "../shared/quizInput";
 import type { PreparedQuiz } from "../shared/types";
 import type { MainTexts } from "./texts";
 import { UserFacingError } from "./userFacingError";
@@ -12,7 +12,10 @@ import { UserFacingError } from "./userFacingError";
  */
 const storedListSchema = v.object({
   quizzes: v.array(
-    v.object({ id: v.pipe(v.string(), v.minLength(1)), ...quizFieldsSchema.entries }),
+    v.pipe(
+      v.object({ id: v.pipe(v.string(), v.minLength(1)), ...quizFieldEntries }),
+      v.check((fields) => isCorrectWithinChoices(fields), "correct-missing"),
+    ),
   ),
 });
 

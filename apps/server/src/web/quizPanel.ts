@@ -1,6 +1,6 @@
 import {
-  QUIZ_CHOICES,
   QUIZ_DURATION_MS,
+  quizChoicesFor,
   type ParticipantEvent,
   type QuizChoice,
 } from "@gayagaya/shared";
@@ -63,7 +63,7 @@ const burstConfetti = (host: HTMLElement): void => {
 
 /**
  * クイズの答えの欄。出題が来たら投稿フォームの上に出て、答える → 待つ → 結果、と進む。
- * 問題文と選択肢の文面は、この欄には届かない (サーバーも持たない) ので、A〜D のボタンだけを置く。
+ * 問題文と選択肢の文面は、この欄には届かない (サーバーも持たない) ので、選択肢の数だけ A から順にボタンを置く。
  * 結果はこの人の分だけが届く。サーバーが渡した文字列は textContent だけで描く。
  */
 export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
@@ -100,7 +100,7 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
 
   const choosing = (state: Extract<QuizUi, { kind: "choosing" }>): HTMLElement[] => {
     const grid = element("div", "quiz-answers");
-    const buttons = QUIZ_CHOICES.map((letter) => {
+    const buttons = quizChoicesFor(state.choiceCount).map((letter) => {
       const button = element("button", "quiz-answer", letter);
       button.type = "button";
       button.setAttribute("aria-label", t.quizAnswerLabel(letter));

@@ -2,8 +2,12 @@ import {
   QUIZ_CHOICES,
   QUIZ_CHOICE_MAX_CHARS,
   QUIZ_DURATION_MS,
+  QUIZ_MAX_CHOICES,
+  QUIZ_MIN_CHOICES,
   QUIZ_QUESTION_MAX_CHARS,
+  quizChoicesFor,
 } from "@gayagaya/shared";
+import { removeChoice } from "./choiceEdit";
 import { parseQuizInput } from "../shared/quizInput";
 import { dropIndex, trackOpenId, turnEndKind, turnQuiz } from "../shared/quizList";
 import type {
@@ -93,27 +97,55 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
 
   // 編集欄は 1 つの要素を使い回す。コメントが届いて一覧を作り直しても、入力が消えないように。
   const question = textInput(t.questionField, QUIZ_QUESTION_MAX_CHARS, t.questionField);
-  const choiceInputs = QUIZ_CHOICES.map((letter) =>
-    textInput(t.choiceField(letter), QUIZ_CHOICE_MAX_CHARS, t.choiceField(letter)),
-  );
-  const radios = QUIZ_CHOICES.map((letter) => {
+  // 4 行ぶんを持ち続け、選択肢の数 (`choiceCount`) を超える行は隠す。行を作り直さないので、入力は保たれる。
+  let choiceCount: number = QUIZ_MAX_CHOICES;
+  const choiceRows = QUIZ_CHOICES.map((letter, index) => {
+    const input = textInput(t.choiceField(letter), QUIZ_CHOICE_MAX_CHARS, t.choiceField(letter));
     const radio = el("input");
     radio.type = "radio";
     radio.name = "quiz-correct";
     radio.value = letter;
     radio.setAttribute("aria-label", t.choiceIsCorrect(letter));
-    return radio;
+    const remove = iconButton("×", t.removeChoice(letter), () => dropChoice(index), "quiz-icon");
+    const row = el("label", "quiz-choice");
+    row.append(radio, el("span", "quiz-letter", letter), input, remove);
+    return { row, input, radio, remove };
   });
   const choices = el("div", "quiz-choices");
-  QUIZ_CHOICES.forEach((letter, index) => {
-    const row = el("label", "quiz-choice");
-    row.append(
-      radios[index] as HTMLInputElement,
-      el("span", "quiz-letter", letter),
-      choiceInputs[index] as HTMLInputElement,
+  choices.append(...choiceRows.map(({ row }) => row));
+  const addChoice = button(t.addChoice, () => setChoiceCount(choiceCount + 1), "quiz-add-choice");
+
+  function setChoiceCount(count: number): void {
+    choiceCount = count;
+    choiceRows.forEach(({ row, input, radio, remove }, index) => {
+      const shown = index < count;
+      row.hidden = !shown;
+      // 隠した行の入力と正解は持ち越さない。足し直したときに、前の文字が現れないように。
+      if (!shown) {
+        input.value = "";
+        radio.checked = false;
+      }
+      remove.disabled = count <= QUIZ_MIN_CHOICES;
+    });
+    addChoice.disabled = count >= QUIZ_MAX_CHOICES;
+  }
+
+  function dropChoice(at: number): void {
+    const visible = choiceRows.slice(0, choiceCount);
+    const correct = visible.findIndex(({ radio }) => radio.checked);
+    const next = removeChoice(
+      { choices: visible.map(({ input }) => input.value), correct: correct < 0 ? null : correct },
+      at,
     );
-    choices.append(row);
-  });
+    next.choices.forEach((value, index) => {
+      const row = choiceRows[index];
+      if (row) {
+        row.input.value = value;
+        row.radio.checked = index === next.correct;
+      }
+    });
+    setChoiceCount(next.choices.length);
+  }
   const editorError = el("p", "quiz-error");
   const save = button(
     t.save,
@@ -121,8 +153,8 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       const parsed = parseQuizInput(
         {
           question: question.value,
-          choices: choiceInputs.map((input) => input.value),
-          correct: radios.find((radio) => radio.checked)?.value,
+          choices: choiceRows.slice(0, choiceCount).map(({ input }) => input.value),
+          correct: choiceRows.find(({ radio }) => radio.checked)?.radio.value,
         },
         t.quizInput,
       );
@@ -161,16 +193,17 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   const editor = el("div", "quiz-editor");
   editor.setAttribute("role", "group");
   editor.setAttribute("aria-label", t.editQuestion);
-  editor.append(question, choices, editorError, editorActions);
+  editor.append(question, choices, addChoice, editorError, editorActions);
 
   const openEditor = (id: string | null): void => {
     const quiz = id === null ? undefined : current.quizzes.find((item) => item.id === id);
     editing = { id: quiz?.id ?? null };
     question.value = quiz?.question ?? "";
-    choiceInputs.forEach((input, index) => {
+    setChoiceCount(quiz?.choices.length ?? QUIZ_MAX_CHOICES);
+    choiceRows.forEach(({ input, radio }, index) => {
       input.value = quiz?.choices[index] ?? "";
+      radio.checked = quiz?.correct === radio.value;
     });
-    for (const radio of radios) radio.checked = quiz?.correct === radio.value;
     editorError.textContent = "";
     remove.hidden = quiz === undefined;
     renderBody();
@@ -352,7 +385,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       label.append(check);
     }
     const chips = el("ul", "quiz-chips");
-    QUIZ_CHOICES.forEach((letter, i) => {
+    quizChoicesFor(quiz.choices.length).forEach((letter, i) => {
       const chip = el("li", "quiz-chip");
       chip.append(
         el("span", "quiz-chip-letter", letter),
