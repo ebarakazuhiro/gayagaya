@@ -1,6 +1,8 @@
 import {
   serverEventSchema,
   wsTicketResponseSchema,
+  WS_PING,
+  WS_PONG,
   type HostMessage,
   type ServerEvent,
 } from "@gayagaya/shared";
@@ -15,6 +17,10 @@ const WS_CLOSE_GOING_AWAY = 1001;
 /** サーバーが、受け付けないメッセージを受け取って接続を閉じるときの close コード。クイズに対応していない古いサーバーは、`quiz-open` にこれで答える。 */
 const WS_CLOSE_POLICY_VIOLATION = 1008;
 const WS_OPEN = 1;
+/** ping を送る間隔。NAT の無通信タイムアウトより短くしたい。 */
+const PING_INTERVAL_MS = 20_000;
+/** ping に何も返らず、切れたとみなすまでの時間。 */
+const PONG_TIMEOUT_MS = 10_000;
 
 /** 次回の再接続までの間隔 (ミリ秒)。1 秒から倍にし、最大 30 秒で止まる (設計書 8.4)。 */
 export const nextBackoffMs = (currentMs: number): number =>
@@ -76,6 +82,8 @@ export type HostConnectionHandlers = Readonly<{
 export class HostConnection {
   private socket: WebSocket | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private pingTimer: ReturnType<typeof setInterval> | undefined;
+  private pongTimer: ReturnType<typeof setTimeout> | undefined;
   private backoffMs = 0;
   private generation = 0;
   private config: ConnectionConfig | undefined;
@@ -106,9 +114,17 @@ export class HostConnection {
     this.generation += 1;
     clearTimeout(this.retryTimer);
     this.retryTimer = undefined;
+    this.stopHeartbeat();
     this.backoffMs = 0;
     this.socket?.close();
     this.socket = undefined;
+  }
+
+  private stopHeartbeat(): void {
+    clearInterval(this.pingTimer);
+    clearTimeout(this.pongTimer);
+    this.pingTimer = undefined;
+    this.pongTimer = undefined;
   }
 
   private scheduleRetry(generation: number): void {
@@ -159,18 +175,38 @@ export class HostConnection {
     const socket = new WebSocket(url);
     this.socket = socket;
     const isCurrent = (): boolean => generation === this.generation && this.socket === socket;
+    // 古いサーバーは ping に答えないので、pong を一度でも受けた接続にだけ、無応答で切る判定を使う。
+    let pongSeen = false;
     socket.addEventListener("open", () => {
       if (!isCurrent()) return;
       this.backoffMs = 0;
       this.handlers.onStatus("connected");
+      this.pingTimer = setInterval(() => {
+        socket.send(WS_PING);
+        if (!pongSeen || this.pongTimer !== undefined) return;
+        this.pongTimer = setTimeout(() => {
+          // 半開きの接続は close が来ないので、待たずに捨てて取り直す。
+          this.stopHeartbeat();
+          this.socket = undefined;
+          socket.close();
+          this.scheduleRetry(generation);
+        }, PONG_TIMEOUT_MS);
+      }, PING_INTERVAL_MS);
     });
     socket.addEventListener("message", (message) => {
       if (!isCurrent()) return;
+      clearTimeout(this.pongTimer);
+      this.pongTimer = undefined;
+      if (message.data === WS_PONG) {
+        pongSeen = true;
+        return;
+      }
       const event = parseServerEvent(String(message.data));
       if (event) this.handlers.onEvent(event);
     });
     socket.addEventListener("close", (event) => {
       if (!isCurrent()) return;
+      this.stopHeartbeat();
       this.socket = undefined;
       if (event.code === WS_CLOSE_GOING_AWAY) this.handlers.onGone();
       else {

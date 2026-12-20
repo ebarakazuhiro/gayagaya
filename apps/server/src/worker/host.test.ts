@@ -1,16 +1,18 @@
 import { SELF, env } from "cloudflare:test";
-import type { SealedComment } from "@gayagaya/shared";
+import { WS_PING, WS_PONG, type SealedComment } from "@gayagaya/shared";
 import { describe, expect, it, vi } from "vitest";
 import { SignJWT } from "jose";
 import {
   ORIGIN,
   connectHostWs,
+  connectParticipantWs,
   createRoom,
   getTicket,
   joinRoom,
   openHostSocket,
   postedComment,
   snapshotComments,
+  trackSocket,
 } from "./test-helpers";
 
 /** 署名は正しいが、期限が過去のチケット (本番の発行関数には期限の引数を持たせない)。 */
@@ -126,5 +128,29 @@ describe("コメントの預かりと ack", () => {
     host.ws.send("not json");
     await vi.waitFor(() => expect(host.isClosed()).toBe(true));
     expect(await snapshotComments(room)).toEqual([comment]);
+  });
+});
+
+describe("生存確認の ping", () => {
+  it("ホストの WebSocket に WS_PING を送ると、WS_PONG が返り、接続は開いたまま", async () => {
+    const room = await createRoom();
+    const res = await openHostSocket(room.roomId, await getTicket(room.roomId, room.hostKey));
+    const ws = res.webSocket;
+    if (!ws) throw new Error("WebSocket upgrade did not return a webSocket");
+    ws.accept();
+    const socket = trackSocket(ws);
+    ws.send(WS_PING);
+    await vi.waitFor(() => expect(socket.received).toContain(WS_PONG));
+    expect(socket.closeCode()).toBeUndefined();
+    ws.close();
+  });
+
+  it("参加者の WebSocket にも同じ ping が効き、閉じられない", async () => {
+    const room = await createRoom();
+    const participant = await connectParticipantWs(await joinRoom(room.roomId));
+    participant.ws.send(WS_PING);
+    await vi.waitFor(() => expect(participant.received).toContain(WS_PONG));
+    expect(participant.closeCode()).toBeUndefined();
+    participant.ws.close();
   });
 });
