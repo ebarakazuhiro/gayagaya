@@ -19,7 +19,8 @@ const text = (maxChars: number, emptyMessage: string, tooLongMessage: string) =>
     v.check((value) => !CONTROL_CHARS.test(value), "Remove the control characters."),
   );
 
-const quizStartInputSchema = v.object({
+/** 問題 1 つの項目の規則。操作窓からの入力と、保存した一覧の読み込みで同じものを使う。 */
+export const quizFieldsSchema = v.object({
   question: text(
     QUIZ_QUESTION_MAX_CHARS,
     "Enter the question.",
@@ -42,7 +43,7 @@ const quizStartInputSchema = v.object({
 export const parseQuizInput = (
   raw: unknown,
 ): Readonly<{ ok: true; input: QuizStartInput } | { ok: false; message: string }> => {
-  const result = v.safeParse(quizStartInputSchema, raw);
+  const result = v.safeParse(quizFieldsSchema, raw);
   if (result.success) return { ok: true, input: result.output };
   // 上で決めた文以外 (型の違い、項目の欠け) は valibot の既定の文なので、画面には出さない。
   const message = result.issues[0]?.message ?? "";

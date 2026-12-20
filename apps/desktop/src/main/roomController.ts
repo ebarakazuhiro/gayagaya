@@ -10,7 +10,9 @@ import type {
 import { ackSeq, openCommentLog, type CommentLog } from "./commentLog";
 import { HostConnection } from "./connection";
 import { createRoomOnServer, fetchServerConfig, parseCreateRoomOptions } from "./roomApi";
+import { PreparedQuizzes } from "./preparedQuizzes";
 import { QuizController } from "./quizController";
+import type { QuizListStore } from "./quizListStore";
 import { createRoomKeys, restoreRoomKeys, type RoomKeys } from "./roomKeys";
 import { initialRoomState, reduceRoom, roomOf, type RoomEvent } from "./roomState";
 import type { RoomStore, StoredRoom } from "./roomStore";
@@ -35,6 +37,7 @@ export type RoomControllerDeps = Readonly<{
   server: ServerUrlResolution;
   roomsDir: string;
   store: RoomStore;
+  quizStore: QuizListStore;
   emitControl: (event: ControlEvent) => void;
   emitOverlay: (event: OverlayEvent) => void;
 }>;
@@ -53,8 +56,14 @@ export class RoomController {
   private expiryTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly connection: HostConnection;
   private readonly quiz: QuizController;
+  private readonly quizzes: PreparedQuizzes;
 
   constructor(private readonly deps: RoomControllerDeps) {
+    this.quizzes = new PreparedQuizzes({
+      store: deps.quizStore,
+      emitControl: deps.emitControl,
+      newId: () => crypto.randomUUID(),
+    });
     this.quiz = new QuizController({
       isConnected: () => this.state.kind === "connected",
       send: (message) => this.connection.send(message),
@@ -81,6 +90,9 @@ export class RoomController {
       { type: "state", state: this.state },
       { type: "history", comments: this.log?.comments() ?? [] },
       ...this.quiz.controlEvents(),
+      this.quizzes.controlEvent(),
+      // 壊れた一覧を読めなかった理由は、窓が読み込み直しても見えるように、ここで毎回出す。
+      ...quizListFailure(this.quizzes.loadFailure()),
     ];
   }
 
@@ -91,6 +103,7 @@ export class RoomController {
 
   /** 起動時に 1 回。保存されたルームがあれば、期限内なら再接続する。 */
   async start(): Promise<void> {
+    await this.quizzes.load();
     if (!this.deps.server.ok) {
       this.dispatch({ type: "config-invalid", message: this.deps.server.message });
       return;
@@ -152,7 +165,7 @@ export class RoomController {
       };
       const room = this.sessionOf(stored.room);
       await this.deps.store.save(stored);
-      this.quiz.reset();
+      this.resetQuiz();
       this.hostKey = created.hostKey;
       this.keys = keys;
       await this.attachRoom(room);
@@ -167,7 +180,7 @@ export class RoomController {
   /** 今のルームを手元から外す。サーバーのコピーは期限で消える。コメントの記録は残す。 */
   async endRoom(): Promise<void> {
     this.connection.stop();
-    this.quiz.reset();
+    this.resetQuiz();
     await this.deps.store.clear();
     this.detachRoom();
     this.dispatch({ type: "end" });
@@ -177,6 +190,27 @@ export class RoomController {
   /** `rawInput` は操作窓から来た値なので、使う前に検証する。 */
   startQuiz(rawInput: unknown): QuizStartResult {
     return this.quiz.start(rawInput);
+  }
+
+  saveQuiz(rawInput: unknown): Promise<QuizStartResult> {
+    return this.quizzes.save(rawInput);
+  }
+
+  deleteQuiz(id: string): Promise<void> {
+    return this.quizzes.remove(id);
+  }
+
+  moveQuiz(id: string, toIndex: unknown): Promise<void> {
+    return this.quizzes.move(id, toIndex);
+  }
+
+  /** 用意した問題を出す。出題を始められたときだけ「出した」に入れる。 */
+  startPreparedQuiz(id: string): QuizStartResult {
+    const prepared = this.quizzes.find(id);
+    if (!prepared) return { ok: false, message: "That question no longer exists." };
+    const result = this.quiz.start(prepared);
+    if (result.ok) this.quizzes.markAsked(id);
+    return result;
   }
 
   closeQuizNow(): void {
@@ -208,8 +242,14 @@ export class RoomController {
 
   stop(): void {
     this.connection.stop();
-    this.quiz.reset();
+    this.resetQuiz();
     clearTimeout(this.expiryTimer);
+  }
+
+  /** ルームを離れたとき。出題・成績・「出した」を捨てる。用意した問題は残す。 */
+  private resetQuiz(): void {
+    this.quiz.reset();
+    this.quizzes.clearAsked();
   }
 
   private sessionOf(room: StoredRoom["room"]): RoomSession {
@@ -239,7 +279,7 @@ export class RoomController {
     if (next.kind !== "connecting" && next.kind !== "connected" && next.kind !== "disconnected") {
       this.connection.stop();
       clearTimeout(this.expiryTimer);
-      this.quiz.reset();
+      this.resetQuiz();
     }
     this.deps.emitControl({ type: "state", state: next });
   }
@@ -333,6 +373,9 @@ export class RoomController {
     }
   }
 }
+
+const quizListFailure = (message: string | null): readonly ControlEvent[] =>
+  message === null ? [] : [{ type: "quiz-notice", message }];
 
 const userMessage = (error: unknown, fallback: string): string =>
   error instanceof UserFacingError ? error.message : fallback;

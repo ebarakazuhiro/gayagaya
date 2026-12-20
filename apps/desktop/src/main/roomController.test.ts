@@ -14,6 +14,7 @@ import type { ControlEvent, OverlayEvent, RoomState } from "../shared/types";
 import { RoomController } from "./roomController";
 import { createRoomKeys } from "./roomKeys";
 import type { RoomStore, StoredRoom } from "./roomStore";
+import type { QuizListStore } from "./quizListStore";
 
 const ORIGIN = "http://localhost:5180";
 const ROOM_ID = "room-0123456789abcdef";
@@ -102,14 +103,21 @@ const roomStore = (overrides: Partial<RoomStore> = {}): RoomStore => ({
   ...overrides,
 });
 
+const memoryQuizStore = (): QuizListStore => {
+  let list: Awaited<ReturnType<QuizListStore["load"]>> = [];
+  return { load: async () => list, save: async (next) => void (list = next) };
+};
+
 const newController = (
   store: RoomStore,
   emitOverlay: (event: OverlayEvent) => void = (e) => overlay.push(e),
+  quizStore: QuizListStore = memoryQuizStore(),
 ): RoomController =>
   new RoomController({
     server: { ok: true, origin: ORIGIN },
     roomsDir: path.join(dir, "rooms"),
     store,
+    quizStore,
     emitControl: (e) => control.push(e),
     emitOverlay,
   });
@@ -293,6 +301,124 @@ describe("RoomController", () => {
         type: "quiz",
         view: expect.objectContaining({ phase: "open" }),
       });
+    });
+  });
+
+  describe("用意した問題", () => {
+    const prepared = {
+      question: "ひみつの問題文",
+      choices: ["ひみつ A", "ひみつ B", "ひみつ C", "ひみつ D"],
+      correct: "C",
+    } as const;
+    const lastList = () => {
+      const last = control.filter((e) => e.type === "quiz-list").at(-1);
+      if (last?.type !== "quiz-list") throw new Error("quiz-list が出ていない");
+      return last;
+    };
+    const addTwo = async (controller: RoomController): Promise<string[]> => {
+      await controller.saveQuiz(prepared);
+      await controller.saveQuiz({ ...prepared, question: "二問目" });
+      return lastList().quizzes.map((q) => q.id);
+    };
+
+    it("出題できたら、その問題を「出した」に入れる。出した問題の中身ではなく、サーバーへは通信用の新しい ID だけが行く", async () => {
+      const { controller, socket } = await start();
+      const [first] = await addTwo(controller);
+
+      expect(await controller.startPreparedQuiz(first as string)).toEqual({ ok: true });
+
+      expect(lastList().askedIds).toEqual([first]);
+      expect(socket.frames.join("")).not.toContain("ひみつ");
+      expect(socket.frames.join("")).not.toContain(first as string);
+    });
+
+    it("同じ問題を 2 回出すと、通信用の出題 ID は毎回別になる (答えが混ざらない)", async () => {
+      const { controller, socket } = await start();
+      const [first] = await addTwo(controller);
+      await controller.startPreparedQuiz(first as string);
+      controller.closeQuizNow();
+      await controller.startPreparedQuiz(first as string);
+
+      const opens = socket.frames
+        .map((frame) => JSON.parse(frame) as { type: string; quizId: string })
+        .filter((frame) => frame.type === "quiz-open");
+      expect(opens).toHaveLength(2);
+      expect(opens[0]?.quizId).not.toBe(opens[1]?.quizId);
+    });
+
+    it("出題に失敗したら (つながっていない・出題中)、「出した」に入れない", async () => {
+      const offline = newController(roomStore());
+      await offline.start();
+      const [id] = await addTwo(offline);
+      expect((await offline.startPreparedQuiz(id as string)).ok).toBe(false);
+      expect(lastList().askedIds).toEqual([]);
+
+      const { controller } = await start();
+      const [first, second] = await addTwo(controller);
+      await controller.startPreparedQuiz(first as string);
+      expect((await controller.startPreparedQuiz(second as string)).ok).toBe(false);
+      expect(lastList().askedIds).toEqual([first]);
+    });
+
+    it("無い ID の出題は断る", async () => {
+      const { controller } = await start();
+      expect((await controller.startPreparedQuiz("nope")).ok).toBe(false);
+    });
+
+    it("再接続しても「出した」は残る", async () => {
+      const { controller, socket } = await start();
+      const [first] = await addTwo(controller);
+      await controller.startPreparedQuiz(first as string);
+      controller.closeQuizNow();
+
+      socket.emit("close", { code: 1006 });
+      expect(lastList().askedIds).toEqual([first]);
+    });
+
+    it("ルームを終えたら「出した」は消えるが、用意した問題は残る", async () => {
+      const { controller } = await start();
+      const [first] = await addTwo(controller);
+      await controller.startPreparedQuiz(first as string);
+      await controller.endRoom();
+
+      expect(lastList().askedIds).toEqual([]);
+      expect(lastList().quizzes).toHaveLength(2);
+    });
+
+    it("サーバーがルームを閉じたら (期限切れ)、「出した」は消える", async () => {
+      const { controller, socket } = await start();
+      const [first] = await addTwo(controller);
+      await controller.startPreparedQuiz(first as string);
+
+      socket.emit("close", { code: 1001 });
+
+      expect(lastState()?.kind).toBe("expired");
+      expect(lastList().askedIds).toEqual([]);
+    });
+
+    it("操作窓が読み込み直したら、一覧と出した問題を送り直す。問題の中身は renderer へ送ってよいが、サーバーへは行かない", async () => {
+      const { controller } = await start();
+      const [first] = await addTwo(controller);
+      await controller.startPreparedQuiz(first as string);
+      const initial = controller.initialControlEvents().find((e) => e.type === "quiz-list");
+      expect(initial).toMatchObject({ askedIds: [first] });
+    });
+
+    it("保存ファイルが壊れていたら、起動後に読み込み直した操作窓へ理由を出し、一覧は空のまま", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { UserFacingError } = await import("./userFacingError");
+      const controller = newController(roomStore(), undefined, {
+        load: async () => {
+          throw new UserFacingError("The saved quiz list is damaged.");
+        },
+        save: async () => {},
+      });
+      await controller.start();
+      expect(controller.initialControlEvents()).toContainEqual({
+        type: "quiz-notice",
+        message: "The saved quiz list is damaged.",
+      });
+      expect(lastList().quizzes).toEqual([]);
     });
   });
 
