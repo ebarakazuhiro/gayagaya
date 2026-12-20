@@ -60,7 +60,7 @@ export class PreparedQuizzes {
         return { ok: false, message: UNKNOWN_QUIZ_MESSAGE };
       }
       const quiz: PreparedQuiz = { id: rawId ?? this.deps.newId(), ...parsed.input };
-      await this.commit(upsertQuiz(this.list, quiz), this.askedIds);
+      await this.commit(upsertQuiz(this.list, quiz));
       return { ok: true };
     });
   }
@@ -69,10 +69,7 @@ export class PreparedQuizzes {
     return this.enqueue(async () => {
       const list = removeQuiz(this.list, id);
       if (list === this.list) return;
-      await this.commit(
-        list,
-        this.askedIds.filter((asked) => asked !== id),
-      );
+      await this.commit(list);
     });
   }
 
@@ -82,7 +79,7 @@ export class PreparedQuizzes {
       if (!Number.isInteger(toIndex))
         throw new Error("A question moves to a whole-number position.");
       const list = moveQuiz(this.list, id, toIndex as number);
-      if (list !== this.list) await this.commit(list, this.askedIds);
+      if (list !== this.list) await this.commit(list);
     });
   }
 
@@ -98,10 +95,11 @@ export class PreparedQuizzes {
     this.emit();
   }
 
-  private async commit(list: readonly PreparedQuiz[], askedIds: readonly string[]): Promise<void> {
+  /** 「出した」は保存の待ち中にも変わる。待ったあとの今の値から、一覧に残る ID だけを残す。 */
+  private async commit(list: readonly PreparedQuiz[]): Promise<void> {
     await this.deps.store.save(list);
     this.list = list;
-    this.askedIds = askedIds;
+    this.askedIds = this.askedIds.filter((asked) => list.some((quiz) => quiz.id === asked));
     this.emit();
   }
 

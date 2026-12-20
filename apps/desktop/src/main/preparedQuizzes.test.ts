@@ -13,6 +13,8 @@ const input = (question: string) => ({
 let saved: readonly PreparedQuiz[];
 let loadResult: () => Promise<readonly PreparedQuiz[]>;
 let saveFails: boolean;
+let saveGate: Promise<void> | undefined;
+let saveStarted: (() => void) | undefined;
 let events: ControlEvent[];
 let ids: number;
 let quizzes: PreparedQuizzes;
@@ -20,6 +22,8 @@ let quizzes: PreparedQuizzes;
 const store: QuizListStore = {
   load: () => loadResult(),
   save: async (list) => {
+    saveStarted?.();
+    await saveGate;
     if (saveFails) throw new Error("disk full");
     saved = list;
   },
@@ -36,6 +40,8 @@ beforeEach(() => {
   saved = [];
   loadResult = async () => [];
   saveFails = false;
+  saveGate = undefined;
+  saveStarted = undefined;
   events = [];
   ids = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -140,6 +146,44 @@ describe("PreparedQuizzes", () => {
     it("問題を消したら、出した記録からも外す", async () => {
       quizzes.markAsked("id-1");
       await quizzes.remove("id-1");
+      expect(lastList().askedIds).toEqual([]);
+    });
+  });
+
+  describe("保存の待ち中に出した記録が変わったとき", () => {
+    beforeEach(async () => {
+      for (const q of ["a", "b"]) await quizzes.save(input(q));
+    });
+
+    /** 保存が始まって止まるまで待ってから返す。`release` で保存が済む。 */
+    const hold = (start: () => Promise<unknown>) => {
+      let release: () => void = () => {};
+      saveGate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const started = new Promise<void>((resolve) => {
+        saveStarted = resolve;
+      });
+      const pending = start();
+      return { release, pending, started };
+    };
+
+    it("待ち中に出した問題を、保存が済んでも消さない", async () => {
+      const { release, pending, started } = hold(() => quizzes.save(input("c")));
+      await started;
+      quizzes.markAsked("id-2");
+      release();
+      await pending;
+      expect(lastList().askedIds).toEqual(["id-2"]);
+    });
+
+    it("待ち中に clearAsked したら、保存が済んでも戻さない", async () => {
+      quizzes.markAsked("id-1");
+      const { release, pending, started } = hold(() => quizzes.save(input("c")));
+      await started;
+      quizzes.clearAsked();
+      release();
+      await pending;
       expect(lastList().askedIds).toEqual([]);
     });
   });
