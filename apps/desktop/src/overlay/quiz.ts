@@ -1,7 +1,7 @@
 import { quizChoicesFor, type QuizChoice } from "@gayagaya/shared";
 import type { QuizRankingEntry, QuizView } from "../shared/types";
 import type { SoundEngine } from "./sound/engine";
-import { createCrowdView } from "./quizCrowdView";
+import { createCrowdView, type Lobby } from "./quizCrowdView";
 import { countdownLabel } from "./quizFormat";
 import { t } from "./texts";
 
@@ -45,10 +45,27 @@ const choiceGrid = (choices: readonly string[]): HTMLElement => {
   return grid;
 };
 
+/** 札の下の帯。文字の右に、まだ答えていない人が立つ (人は観客の層が描く)。 */
+const lobbyStrip = (): HTMLElement => {
+  const strip = node("div", "quiz-lobby");
+  strip.append(node("span", "quiz-lobby-label"));
+  return strip;
+};
+
+const lobbyOf = (card: HTMLElement): Lobby => ({
+  strip: card.querySelector<HTMLElement>(".quiz-lobby") as HTMLElement,
+  label: card.querySelector<HTMLElement>(".quiz-lobby-label") as HTMLElement,
+});
+
 const openCard = (view: OpenView): { card: HTMLElement; countdown: HTMLElement } => {
   const card = node("div", "quiz-card");
   const countdown = node("div", "quiz-countdown");
-  card.append(countdown, node("h1", "quiz-question", view.question), choiceGrid(view.choices));
+  card.append(
+    countdown,
+    node("h1", "quiz-question", view.question),
+    choiceGrid(view.choices),
+    lobbyStrip(),
+  );
   return { card, countdown };
 };
 
@@ -80,6 +97,7 @@ const revealedCard = (view: RevealedView): HTMLElement => {
     node("p", "quiz-caption", t.quizCorrectAnswer(view.correct)),
     node("h1", "quiz-question", view.question),
     grid,
+    lobbyStrip(),
     winners,
   );
   return card;
@@ -141,7 +159,7 @@ export const createQuizLayer = (
         shownOpen.question === view.question
       ) {
         shownOpen = view;
-        crowd.update(view.crowd, null);
+        crowd.update(view.crowd, view.notAnswered, null);
         return;
       }
       stopTicker();
@@ -167,8 +185,8 @@ export const createQuizLayer = (
         ticker = setInterval(update, COUNTDOWN_TICK_MS);
         layer.replaceChildren(card);
         const cells = cellsOf(card);
-        crowd.mount(card, cells, countsOf(cells));
-        crowd.update(view.crowd, null);
+        crowd.mount(card, cells, countsOf(cells), lobbyOf(card));
+        crowd.update(view.crowd, view.notAnswered, null);
         sound.play("quizOpen");
         // 画面の数字と同じ締め切りから、最後の 5 秒を数える。
         sound.startQuizTicks(view.closesAt);
@@ -178,8 +196,8 @@ export const createQuizLayer = (
           const card = revealedCard(view);
           layer.replaceChildren(card);
           const cells = cellsOf(card);
-          crowd.mount(card, cells, countsOf(cells));
-          crowd.update(view.crowd, view.correct);
+          crowd.mount(card, cells, countsOf(cells), lobbyOf(card));
+          crowd.update(view.crowd, view.notAnswered, view.correct);
         } else {
           layer.replaceChildren(rankingCard(view));
         }

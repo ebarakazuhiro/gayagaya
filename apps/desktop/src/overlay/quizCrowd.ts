@@ -118,3 +118,26 @@ export const figurePose = ({
   const rotate = moving ? Math.sin(now / 90 + seed) * 8 : Math.sin(now / 700 + seed) * 3;
   return { lift, rotate };
 };
+
+type LobbyLayout = Readonly<{
+  /** 札の中の、「まだ答えていない」帯。 */
+  strip: Rect;
+  /** 帯の左にある文字の幅。人はその右に立つ。 */
+  labelWidth: number;
+  /** 文字と人の間の余白。 */
+  gap: number;
+  figure: Readonly<{ width: number; height: number }>;
+}>;
+
+export const lobbyArea = ({ strip, labelWidth, gap }: LobbyLayout): Rect => ({
+  x: strip.x + labelWidth + gap,
+  y: strip.y,
+  w: strip.w - labelWidth - gap,
+  h: strip.h,
+});
+
+/** まだ答えていない人の立ち位置。選択肢の枠と同じ詰め方で、文字の右に並ぶ。 */
+export const lobbySlots = (
+  layout: LobbyLayout & Readonly<{ count: number }>,
+): readonly CrowdSlot[] =>
+  crowdSlots({ rect: lobbyArea(layout), count: layout.count, figure: layout.figure, leftPad: 0 });

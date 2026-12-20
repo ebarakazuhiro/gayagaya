@@ -67,6 +67,9 @@ type OpenQuiz = Readonly<{
 const crowdOf = (answers: ReadonlyMap<string, QuizAnswer>): readonly QuizCrowdMember[] =>
   [...answers.values()].map(({ choice }, key) => ({ key, choice }));
 
+const notAnsweredOf = (participants: number, answered: number): number =>
+  Math.max(0, participants - answered);
+
 type QuizAnswerEvent = Extract<ServerEvent, { type: "quiz-answer" }>;
 
 /**
@@ -80,6 +83,8 @@ export class QuizController {
   private open: OpenQuiz | undefined;
   private board: Scoreboard = emptyScoreboard;
   private notice: string | null = null;
+  // 最後に届いた、つながっている参加者の数。サーバーは接続した直後と増減のたびに送るので、ここは最新の値になる。
+  private participants = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly deps: QuizControllerDeps) {}
@@ -117,17 +122,29 @@ export class QuizController {
     const closesAt = this.deps.now() + QUIZ_DURATION_MS;
     this.open = { id, input: parsed.input, closesAt, answers: new Map() };
     this.timer = setTimeout(() => this.close(), QUIZ_DURATION_MS + QUIZ_CLOSE_GRACE_MS);
-    this.show(
-      { kind: "open", closesAt, answerCount: 0 },
-      {
-        phase: "open",
-        question: parsed.input.question,
-        choices: parsed.input.choices,
-        closesAt,
-        crowd: [],
-      },
-    );
+    this.show({ kind: "open", closesAt, answerCount: 0 }, this.openView(this.open));
     return { ok: true };
+  }
+
+  /** サーバーから届いた、つながっている参加者の数。出題中だけ、画面の「まだ答えていない人」を出し直す。 */
+  setParticipants(count: number): void {
+    if (count === this.participants) return;
+    this.participants = count;
+    // 発表のあとは動かさない (締め切りの時点の数を見せ続ける)。操作窓の状態は変わらないので、オーバーレイにだけ送る。
+    if (!this.open) return;
+    this.view = this.openView(this.open);
+    this.deps.emitOverlay({ type: "quiz", view: this.view });
+  }
+
+  private openView(open: OpenQuiz): QuizView {
+    return {
+      phase: "open",
+      question: open.input.question,
+      choices: open.input.choices,
+      closesAt: open.closesAt,
+      crowd: crowdOf(open.answers),
+      notAnswered: notAnsweredOf(this.participants, open.answers.size),
+    };
   }
 
   /** サーバーから届いた答え。出題中の ID に合うものだけを数え、選び直しは最後の答えにする。 */
@@ -151,13 +168,7 @@ export class QuizController {
     // 人数が変わらない選び直しでも、観客は動くので、画面は毎回出し直す。
     this.show(
       { kind: "open", closesAt: open.closesAt, answerCount: answers.size },
-      {
-        phase: "open",
-        question: open.input.question,
-        choices: open.input.choices,
-        closesAt: open.closesAt,
-        crowd: crowdOf(answers),
-      },
+      this.openView(this.open),
     );
   }
 
@@ -196,6 +207,7 @@ export class QuizController {
     this.clearTimer();
     this.open = undefined;
     this.board = emptyScoreboard;
+    this.participants = 0;
     this.setNotice(null);
     this.show({ kind: "idle" }, null);
   }
@@ -230,6 +242,7 @@ export class QuizController {
         choices: open.input.choices,
         correct,
         crowd: crowdOf(open.answers),
+        notAnswered: notAnsweredOf(this.participants, open.answers.size),
         winners: outcome.correctAnswers.slice(0, MAX_WINNER_NAMES).map((answer) => answer.name),
         moreWinners: Math.max(0, outcome.correctAnswers.length - MAX_WINNER_NAMES),
       },

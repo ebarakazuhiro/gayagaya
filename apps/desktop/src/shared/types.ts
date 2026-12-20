@@ -84,6 +84,8 @@ export type QuizView = Readonly<
       choices: readonly string[];
       closesAt: number;
       crowd: readonly QuizCrowdMember[];
+      /** つながっているのにまだ答えていない人の数 (匿名)。 */
+      notAnswered: number;
     }
   | {
       phase: "revealed";
@@ -92,6 +94,8 @@ export type QuizView = Readonly<
       correct: QuizChoice;
       /** 選択肢ごとの人数は、ここから数える。 */
       crowd: readonly QuizCrowdMember[];
+      /** 締め切りの時点で、答えていなかった人の数。 */
+      notAnswered: number;
       /** 正解した人の名前。答えが速い順で、表示する数に切ってある。 */
       winners: readonly string[];
       /** 表示しきれなかった正解者の数。 */

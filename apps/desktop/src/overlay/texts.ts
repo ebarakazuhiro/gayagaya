@@ -8,6 +8,7 @@ const en = {
   superchatTotalShout: (amount: string): string => `${amount} total!`,
 
   quizTimesUp: "Time's up!",
+  quizNotAnswered: (count: number): string => `Not answered yet: ${count}`,
   quizCorrectAnswer: (letter: string): string => `Correct answer: ${letter}`,
   quizNobodyRight: "Nobody got it right.",
   quizNoRanking: "No correct answers yet.",
@@ -25,6 +26,7 @@ const ja: OverlayTexts = {
   superchatTotalShout: (amount) => `累計 ${amount} 突破！`,
 
   quizTimesUp: "時間切れ！",
+  quizNotAnswered: (count) => `まだ答えていない ${count} 人`,
   quizCorrectAnswer: (letter) => `正解: ${letter}`,
   quizNobodyRight: "正解者はいませんでした。",
   quizNoRanking: "正解者はまだいません。",

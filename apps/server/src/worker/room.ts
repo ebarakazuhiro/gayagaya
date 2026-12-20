@@ -133,6 +133,8 @@ export class Room extends DurableObject<Env> {
   private readonly quizAnswerCounts = new Map<string, number>();
   // 最後に受け付けた open の時刻。出題を閉じると記録は消えるので、メモリにも持つ。休止で忘れても、緩むのは 1 度の間隔だけ。
   private lastQuizOpenedAt = Number.NEGATIVE_INFINITY;
+  // ホストへ最後に知らせた参加者の数。同じ数を重ねて送らないためだけに持つ。休止で忘れても、1 度余分に送るだけ。
+  private lastNotifiedParticipantCount: number | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -293,6 +295,12 @@ export class Room extends DurableObject<Env> {
     if (identity.role === "host") {
       const snapshot: ServerEvent = { type: "snapshot", comments: this.queue.list() };
       server.send(JSON.stringify(snapshot));
+      const count = this.participantCount();
+      // 新しいホストにはいま知らせたので、あとの出入りで同じ数を重ねて送らない。
+      this.lastNotifiedParticipantCount = count;
+      server.send(JSON.stringify({ type: "participants", count } satisfies ServerEvent));
+    } else {
+      this.notifyParticipantCount();
     }
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -493,6 +501,24 @@ export class Room extends DurableObject<Env> {
     } catch {
       // 相手が先に閉じていれば、閉じ直しは失敗する。それで構わない。
     }
+    this.notifyParticipantCount();
+  }
+
+  /**
+   * つながっている参加者の接続の数。閉じ始めた接続 (置き換えで閉じた古い接続、いま閉じた接続) は一覧に残りうるので、開いているものだけ数える。
+   * メモリの数え上げは休止で消えるので使わず、Runtime が復元する一覧から毎回数える。
+   */
+  private participantCount(): number {
+    return this.ctx.getWebSockets("participant").filter((ws) => ws.readyState === WebSocket.OPEN)
+      .length;
+  }
+
+  /** 数が変わったときだけ、ホストへ知らせる。 */
+  private notifyParticipantCount(): void {
+    const count = this.participantCount();
+    if (count === this.lastNotifiedParticipantCount) return;
+    this.lastNotifiedParticipantCount = count;
+    this.broadcast({ type: "participants", count });
   }
 
   /** 期限。接続を閉じ、預かっているものを含めて全部消す。 */

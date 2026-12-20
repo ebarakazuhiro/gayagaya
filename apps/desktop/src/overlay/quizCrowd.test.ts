@@ -6,6 +6,8 @@ import {
   crowdSlots,
   figureSizeFor,
   groupByChoice,
+  lobbyArea,
+  lobbySlots,
   stepToward,
   toneOf,
 } from "./quizCrowd";
@@ -116,5 +118,33 @@ describe("立ち位置への歩み", () => {
     let at = { x: 0, y: 0, moving: true };
     for (let i = 0; i < 2000 && at.moving; i += 1) at = stepToward(at, { x: 300, y: -80 });
     expect(at).toEqual({ x: 300, y: -80, moving: false });
+  });
+});
+
+describe("まだ答えていない人の帯", () => {
+  const strip = { x: 100, y: 500, w: 800, h: 90 };
+  const figure = { width: 30, height: 46 };
+  const layout = { strip, labelWidth: 200, gap: 20, figure };
+
+  it("人が立つ場所は、帯のうち文字の右側", () => {
+    expect(lobbyArea(layout)).toEqual({ x: 320, y: 500, w: 580, h: 90 });
+  });
+
+  it("人数と同じだけ並び、全員が文字の右で、帯の中に収まる", () => {
+    expect(lobbySlots({ ...layout, count: 0 })).toEqual([]);
+    for (const count of [1, 12, 150, 600]) {
+      const slots = lobbySlots({ ...layout, count });
+      expect(slots).toHaveLength(count);
+      for (const slot of slots) {
+        expect(slot.x).toBeGreaterThanOrEqual(320);
+        expect(slot.x + figure.width).toBeLessThanOrEqual(strip.x + strip.w);
+        expect(slot.y).toBeGreaterThanOrEqual(strip.y - figure.height);
+      }
+    }
+  });
+
+  it("先頭の立ち位置は人数によらず同じ。答えた人はそこから歩き出す", () => {
+    const first = lobbySlots({ ...layout, count: 1 })[0];
+    expect(lobbySlots({ ...layout, count: 40 })[0]).toEqual(first);
   });
 });

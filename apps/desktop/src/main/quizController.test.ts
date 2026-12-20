@@ -97,6 +97,7 @@ describe("出題を始める", () => {
       choices: ["1", "2", "3", "4"],
       closesAt: 1_000_000 + QUIZ_DURATION_MS,
       crowd: [],
+      notAnswered: 0,
     });
     expect(lastState()).toEqual({
       kind: "open",
@@ -214,6 +215,63 @@ describe("答えの受け取り", () => {
   });
 });
 
+describe("まだ答えていない人", () => {
+  it("つながっている人数から答えた人数を引いた数を、出題の画面に出す。名前も ID も載せない", () => {
+    quiz.setParticipants(5);
+    quiz.start(START);
+    expect(lastView()).toMatchObject({ phase: "open", notAnswered: 5 });
+
+    quiz.handleAnswer(answer("alice", "A"));
+    quiz.handleAnswer(answer("bob", "B"));
+    expect(lastView()).toMatchObject({ notAnswered: 3 });
+    // 選び直しでは、答えていない人は増えも減りもしない。
+    quiz.handleAnswer(answer("alice", "C", 3000));
+    expect(lastView()).toMatchObject({ notAnswered: 3 });
+  });
+
+  it("出題中に人数が変わったら、答えは変わらないまま画面だけを出し直す。変わらなければ出し直さない", () => {
+    quiz.start(START);
+    quiz.handleAnswer(answer("alice", "A"));
+    const before = overlay.length;
+    quiz.setParticipants(4);
+    expect(overlay).toHaveLength(before + 1);
+    expect(lastView()).toMatchObject({ crowd: [{ key: 0, choice: "A" }], notAnswered: 3 });
+    expect(control.filter((e) => e.type === "quiz").at(-1)).toMatchObject({
+      state: { kind: "open", answerCount: 1 },
+    });
+    quiz.setParticipants(4);
+    expect(overlay).toHaveLength(before + 1);
+  });
+
+  it("答えた人がつながりを切って人数を上回っても、負にはしない", () => {
+    quiz.start(START);
+    quiz.handleAnswer(answer("alice", "A"));
+    quiz.handleAnswer(answer("bob", "A"));
+    quiz.setParticipants(1);
+    expect(lastView()).toMatchObject({ notAnswered: 0 });
+  });
+
+  it("発表の画面にも、締め切りの時点の数を載せる。発表のあとに人数が変わっても動かさない", () => {
+    quiz.setParticipants(4);
+    playRound(START, [answer("a", "B")]);
+    quiz.closeNow();
+    expect(lastView()).toMatchObject({ phase: "revealed", notAnswered: 3 });
+    const before = overlay.length;
+    quiz.setParticipants(9);
+    expect(overlay).toHaveLength(before);
+  });
+
+  it("オーバーレイが読み込み直したときの画面にも載る。ルームを離れたら人数を忘れる", () => {
+    quiz.setParticipants(3);
+    quiz.start(START);
+    expect(quiz.overlayEvent()).toMatchObject({ view: { notAnswered: 3 } });
+    quiz.closeNow();
+    quiz.reset();
+    quiz.start(START);
+    expect(lastView()).toMatchObject({ notAnswered: 0 });
+  });
+});
+
 describe("選択肢の数の外の答え", () => {
   it("2 択で C が届いても (選択肢の数を知らない古いサーバー経由など) 数えない", () => {
     quiz.start({ question: "q", choices: ["はい", "いいえ"], correct: "B" });
@@ -254,6 +312,7 @@ describe("締め切りと発表", () => {
         { key: 1, choice: "B" },
         { key: 2, choice: "A" },
       ],
+      notAnswered: 0,
       winners: ["name-fast", "name-slow"],
       moreWinners: 0,
     });
