@@ -38,13 +38,14 @@ export const turnQuiz = (
   list[list.reduce((last, item, index) => (askedIds.includes(item.id) ? index : last), -1) + 1];
 
 /**
- * 「次の番」が無いときの案内。最後の行を出し終えても、前の行が残っていることがある (飛ばして出したとき)。
+ * 「次の番」が無いときの案内の種類 (文は画面が言語ごとに持つ)。最後の行を出し終えても、前の行が残っていることがある (飛ばして出したとき)。
  * 全問出したときだけ「全部出した」と言い、残りがあるときは、行を選べば出し直せると伝える。
  */
-export const turnEndNote = (list: readonly PreparedQuiz[], askedIds: readonly string[]): string =>
-  list.every((item) => askedIds.includes(item.id))
-    ? "All questions asked"
-    : "End of the list. Tap a question to ask it again or skip back";
+export const turnEndKind = (
+  list: readonly PreparedQuiz[],
+  askedIds: readonly string[],
+): "all-asked" | "end-of-list" =>
+  list.every((item) => askedIds.includes(item.id)) ? "all-asked" : "end-of-list";
 
 /**
  * 出題中の問題の ID。出した記録は一覧に残る ID だけなので、出題中の問題を消されると、最後の ID が前の問題に戻る。

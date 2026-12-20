@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PreparedQuiz } from "../shared/types";
 import { createQuizListStore } from "./quizListStore";
 import { UserFacingError } from "./userFacingError";
+import { mainDictionaries } from "./texts";
 
 const quiz = (id: string): PreparedQuiz => ({
   id,
@@ -27,24 +28,29 @@ afterEach(async () => {
 
 describe("createQuizListStore", () => {
   it("ファイルが無ければ空の一覧", async () => {
-    expect(await createQuizListStore(file).load()).toEqual([]);
+    expect(await createQuizListStore(file, mainDictionaries.en).load()).toEqual([]);
   });
 
   it("書いた一覧を、順番ごと読み戻せる", async () => {
-    const store = createQuizListStore(file);
+    const store = createQuizListStore(file, mainDictionaries.en);
     await store.save([quiz("b"), quiz("a")]);
-    expect(await createQuizListStore(file).load()).toEqual([quiz("b"), quiz("a")]);
+    expect(await createQuizListStore(file, mainDictionaries.en).load()).toEqual([
+      quiz("b"),
+      quiz("a"),
+    ]);
   });
 
   it("保存先の dir が無くても作って書く。ファイルは本人だけが読み書きできる", async () => {
     const nested = path.join(dir, "nested", "quizzes.json");
-    await createQuizListStore(nested).save([quiz("a")]);
+    await createQuizListStore(nested, mainDictionaries.en).save([quiz("a")]);
     expect((await fs.stat(nested)).mode & 0o777).toBe(0o600);
   });
 
   it("JSON ではないファイルは、壊れていると伝えて、上書きしない", async () => {
     await fs.writeFile(file, "{ これは JSON ではない");
-    await expect(createQuizListStore(file).load()).rejects.toBeInstanceOf(UserFacingError);
+    await expect(createQuizListStore(file, mainDictionaries.en).load()).rejects.toBeInstanceOf(
+      UserFacingError,
+    );
     expect(await fs.readFile(file, "utf8")).toBe("{ これは JSON ではない");
   });
 
@@ -55,6 +61,8 @@ describe("createQuizListStore", () => {
     ["ID が空", { quizzes: [{ ...quiz("a"), id: "" }] }],
   ])("%s ファイルは壊れているものとして扱う", async (_name, content) => {
     await fs.writeFile(file, JSON.stringify(content));
-    await expect(createQuizListStore(file).load()).rejects.toBeInstanceOf(UserFacingError);
+    await expect(createQuizListStore(file, mainDictionaries.en).load()).rejects.toBeInstanceOf(
+      UserFacingError,
+    );
   });
 });

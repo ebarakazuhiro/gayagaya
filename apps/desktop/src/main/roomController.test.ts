@@ -15,6 +15,7 @@ import { RoomController } from "./roomController";
 import { createRoomKeys } from "./roomKeys";
 import type { RoomStore, StoredRoom } from "./roomStore";
 import type { QuizListStore } from "./quizListStore";
+import { mainDictionaries, type MainTexts } from "./texts";
 
 const ORIGIN = "http://localhost:5180";
 const ROOM_ID = "room-0123456789abcdef";
@@ -114,12 +115,14 @@ const newController = (
   store: RoomStore,
   emitOverlay: (event: OverlayEvent) => void = (e) => overlay.push(e),
   quizStore: QuizListStore = memoryQuizStore(),
+  texts: MainTexts = mainDictionaries.en,
 ): RoomController => {
   const controller = new RoomController({
     server: { ok: true, origin: ORIGIN },
     roomsDir: path.join(dir, "rooms"),
     store,
     quizStore,
+    texts,
     emitControl: (e) => control.push(e),
     emitOverlay,
   });
@@ -635,17 +638,59 @@ describe("RoomController", () => {
     expect(controller.joinUrl()).toBe(`${ORIGIN}/r/${stored.room.roomId}`);
   });
 
-  it("ルームの作成が上限で断られたら、サーバーの文を操作窓に出す", async () => {
-    const message = "You can create up to 3 rooms per 24 hours.";
+  it.each([
+    ["en", mainDictionaries.en],
+    ["ja", mainDictionaries.ja],
+  ])(
+    "ルームの作成が上限で断られたら、サーバーの code から %s の文を操作窓に出す",
+    async (_locale, texts) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () =>
+          Response.json(
+            { error: "server's english", code: "room-creation-limited" },
+            { status: 429 },
+          ),
+        ),
+      );
+      const controller = newController(
+        roomStore({ load: async () => null }),
+        undefined,
+        undefined,
+        texts,
+      );
+      await controller.start();
+      await controller.createRoom();
+
+      expect(lastState()).toEqual({
+        kind: "error",
+        reason: "create",
+        message: texts.createRoomErrors["room-creation-limited"],
+        room: null,
+      });
+    },
+  );
+
+  it("サーバーが code の無い断り方をしたら、サーバーの文は出さず、作れなかったという決まりの文を出す", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Response.json({ error: message }, { status: 429 })),
+      vi.fn(async () => Response.json({ error: "server's english" }, { status: 429 })),
     );
-    const controller = newController(roomStore({ load: async () => null }));
+    const controller = newController(
+      roomStore({ load: async () => null }),
+      undefined,
+      undefined,
+      mainDictionaries.ja,
+    );
     await controller.start();
     await controller.createRoom();
 
-    expect(lastState()).toEqual({ kind: "error", reason: "create", message, room: null });
+    expect(lastState()).toEqual({
+      kind: "error",
+      reason: "create",
+      message: mainDictionaries.ja.createFailed,
+      room: null,
+    });
   });
 
   it("ルームを作ったとき、サーバーが返した joinUrl は使わず保存もしない", async () => {
@@ -734,13 +779,19 @@ describe("RoomController", () => {
       expect(JSON.stringify(control)).not.toContain('"hostKey"');
     });
 
-    it("サーバーが 400 で断ったら、その文を操作窓に出す", async () => {
-      const message = "Google sign-in isn't set up on this server.";
-      stubServer(() => Response.json({ error: message }, { status: 400 }));
+    it("サーバーが 400 (code つき) で断ったら、その code の文を操作窓に出す", async () => {
+      stubServer(() =>
+        Response.json({ error: "server's english", code: "google-unavailable" }, { status: 400 }),
+      );
       const controller = newController(roomStore({ load: async () => null }));
       await controller.start();
       await controller.createRoom({ access: "google" });
-      expect(lastState()).toEqual({ kind: "error", reason: "create", message, room: null });
+      expect(lastState()).toEqual({
+        kind: "error",
+        reason: "create",
+        message: mainDictionaries.en.createRoomErrors["google-unavailable"],
+        room: null,
+      });
     });
 
     it("操作窓から来た指定が正しくなければ、サーバーに頼まずその文を出す", async () => {
@@ -752,10 +803,38 @@ describe("RoomController", () => {
       expect(lastState()).toEqual({
         kind: "error",
         reason: "create",
-        message: "Use domains like example.com.",
+        message: mainDictionaries.en.domainFormat,
         room: null,
       });
     });
+
+    it.each([
+      ["書式", { access: "google", allowedDomains: ["not a domain"] }, "domainFormat"],
+      [
+        "個数",
+        { access: "google", allowedDomains: Array.from({ length: 11 }, (_, i) => `a${i}.com`) },
+        "domainsTooMany",
+      ],
+      [
+        "Google でないルーム",
+        { access: "nickname", allowedDomains: ["example.com"] },
+        "domainsNeedGoogle",
+      ],
+    ] as const)(
+      "指定の誤り (%s) は、日本語の辞書の文で操作窓に出す",
+      async (_label, options, key) => {
+        stubServer();
+        const controller = newController(
+          roomStore({ load: async () => null }),
+          undefined,
+          undefined,
+          mainDictionaries.ja,
+        );
+        await controller.start();
+        await controller.createRoom(options);
+        expect(lastState()).toMatchObject({ kind: "error", message: mainDictionaries.ja[key] });
+      },
+    );
   });
 
   describe("サーバーの設定", () => {

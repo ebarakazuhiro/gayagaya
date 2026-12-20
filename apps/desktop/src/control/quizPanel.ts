@@ -5,7 +5,7 @@ import {
   QUIZ_QUESTION_MAX_CHARS,
 } from "@gayagaya/shared";
 import { parseQuizInput } from "../shared/quizInput";
-import { dropIndex, trackOpenId, turnEndNote, turnQuiz } from "../shared/quizList";
+import { dropIndex, trackOpenId, turnEndKind, turnQuiz } from "../shared/quizList";
 import type {
   PreparedQuiz,
   QuizStartResult,
@@ -15,6 +15,7 @@ import type {
 } from "../shared/types";
 import { button, el } from "./dom";
 import { countdownSeconds, quizControls } from "./quizControls";
+import { t } from "./texts";
 
 /** 行の取っ手から始めたドラッグだけを受けるための印。ほかのドラッグ (ファイルや文字列) は受けない。 */
 const DRAG_TYPE = "application/x-gayagaya-quiz";
@@ -91,16 +92,16 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   let selectedId: string | undefined;
 
   // 編集欄は 1 つの要素を使い回す。コメントが届いて一覧を作り直しても、入力が消えないように。
-  const question = textInput("Question", QUIZ_QUESTION_MAX_CHARS, "Question");
+  const question = textInput(t.questionField, QUIZ_QUESTION_MAX_CHARS, t.questionField);
   const choiceInputs = QUIZ_CHOICES.map((letter) =>
-    textInput(`Choice ${letter}`, QUIZ_CHOICE_MAX_CHARS, `Choice ${letter}`),
+    textInput(t.choiceField(letter), QUIZ_CHOICE_MAX_CHARS, t.choiceField(letter)),
   );
   const radios = QUIZ_CHOICES.map((letter) => {
     const radio = el("input");
     radio.type = "radio";
     radio.name = "quiz-correct";
     radio.value = letter;
-    radio.setAttribute("aria-label", `Choice ${letter} is correct`);
+    radio.setAttribute("aria-label", t.choiceIsCorrect(letter));
     return radio;
   });
   const choices = el("div", "quiz-choices");
@@ -115,13 +116,16 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   });
   const editorError = el("p", "quiz-error");
   const save = button(
-    "Save",
+    t.save,
     () => {
-      const parsed = parseQuizInput({
-        question: question.value,
-        choices: choiceInputs.map((input) => input.value),
-        correct: radios.find((radio) => radio.checked)?.value,
-      });
+      const parsed = parseQuizInput(
+        {
+          question: question.value,
+          choices: choiceInputs.map((input) => input.value),
+          correct: radios.find((radio) => radio.checked)?.value,
+        },
+        t.quizInput,
+      );
       if (!parsed.ok) {
         editorError.textContent = parsed.message;
         return;
@@ -143,7 +147,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     "quiz-save",
   );
   const remove = button(
-    "Delete",
+    t.remove,
     () => {
       const id = editing?.id;
       if (!id) return;
@@ -151,12 +155,12 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     },
     "danger",
   );
-  const cancel = button("Cancel", () => closeEditor());
+  const cancel = button(t.cancel, () => closeEditor());
   const editorActions = el("div", "quiz-editor-actions");
   editorActions.append(remove, cancel, save);
   const editor = el("div", "quiz-editor");
   editor.setAttribute("role", "group");
-  editor.setAttribute("aria-label", "Edit question");
+  editor.setAttribute("aria-label", t.editQuestion);
   editor.append(question, choices, editorError, editorActions);
 
   const openEditor = (id: string | null): void => {
@@ -178,7 +182,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     renderBody();
   }
 
-  const closeNow = button("Close now", () => void api.closeNow().catch(onFailure));
+  const closeNow = button(t.closeNow, () => void api.closeNow().catch(onFailure));
   const startError = el("p", "quiz-error");
   const notice = el("p", "quiz-error");
   notice.setAttribute("role", "status");
@@ -210,14 +214,14 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   const timeFill = el("div", "quiz-time-fill");
   const timeBar = el("div", "quiz-time");
   timeBar.setAttribute("role", "progressbar");
-  timeBar.setAttribute("aria-label", "Time left");
+  timeBar.setAttribute("aria-label", t.timeLeftLabel);
   timeBar.setAttribute("aria-valuemin", "0");
   timeBar.setAttribute("aria-valuemax", String(QUIZ_DURATION_MS / 1000));
   timeBar.append(timeFill);
   const timeLeft = el("span", "quiz-time-left");
   const answered = el("span", "quiz-answered-count");
   const answeredLabel = el("span", "quiz-answered");
-  answeredLabel.append(answered, " answered");
+  answeredLabel.append(t.answeredAround[0], answered, t.answeredAround[1]);
   const live = el("div", "quiz-live");
   const liveTime = el("div", "quiz-live-row");
   liveTime.append(timeBar, timeLeft);
@@ -262,14 +266,9 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     const item = el("li", "quiz-row");
     item.dataset.id = quiz.id;
 
-    const grip = iconButton(
-      "⠿",
-      `Reorder question ${number}. Alt plus arrow up or down moves it.`,
-      () => {},
-      "quiz-icon quiz-grip",
-    );
+    const grip = iconButton("⠿", t.reorderQuestion(number), () => {}, "quiz-icon quiz-grip");
     grip.draggable = true;
-    grip.title = "Drag, or press Alt+↑ / Alt+↓";
+    grip.title = t.gripTitle;
     grip.addEventListener("dragstart", (event) => {
       dragId = quiz.id;
       if (event.dataTransfer) {
@@ -318,7 +317,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
 
     const edit = iconButton(
       "✎",
-      `Edit question ${number}`,
+      t.editQuestionNumber(number),
       () => openEditor(quiz.id),
       "quiz-icon quiz-edit",
     );
@@ -327,7 +326,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     if (!expanded) {
       const mark = el("span", "quiz-num", String(number));
       if (asked) mark.append(el("span", "quiz-check", "✓"));
-      mark.setAttribute("aria-label", asked ? `Question ${number}, asked` : `Question ${number}`);
+      mark.setAttribute("aria-label", asked ? t.questionAsked(number) : t.questionNumber(number));
       const show = button(
         "",
         () => {
@@ -337,7 +336,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
         "quiz-show",
       );
       show.append(el("span", "quiz-text", quiz.question));
-      show.setAttribute("aria-label", `Show question ${number}`);
+      show.setAttribute("aria-label", t.showQuestionNumber(number));
       show.title = quiz.question;
       show.disabled = current.quiz.kind === "open";
       item.append(grip, mark, show, edit);
@@ -345,11 +344,11 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     }
 
     item.className = "quiz-card";
-    const label = el("span", "quiz-card-label", `Question ${number}`);
+    const label = el("span", "quiz-card-label", t.questionNumber(number));
     if (asked) {
       const check = el("span", "quiz-check", "✓");
       check.setAttribute("role", "img");
-      check.setAttribute("aria-label", "asked");
+      check.setAttribute("aria-label", t.asked);
       label.append(check);
     }
     const chips = el("ul", "quiz-chips");
@@ -367,7 +366,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       chips,
       current.quiz.kind === "open"
         ? live
-        : startButton(quiz.id, `Start question ${number}`, "primary quiz-start"),
+        : startButton(quiz.id, t.startQuestionNumber(number), "primary quiz-start"),
     );
     return item;
   };
@@ -378,22 +377,15 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     return item;
   };
 
-  const add = button("Add question", () => openEditor(null), "quiz-add");
-  const reorderHint = el(
-    "p",
-    "note quiz-reorder-hint",
-    "Drag a row by its handle, or press Alt+↑ / Alt+↓ on it, to reorder.",
-  );
-  const showFinal = button(
-    "Show final results",
-    () => void api.showFinalResults().catch(onFailure),
-  );
-  const hide = button("Hide", () => void api.hide().catch(onFailure));
+  const add = button(t.addQuestion, () => openEditor(null), "quiz-add");
+  const reorderHint = el("p", "note quiz-reorder-hint", t.reorderHint);
+  const showFinal = button(t.showFinal, () => void api.showFinalResults().catch(onFailure));
+  const hide = button(t.hide, () => void api.hide().catch(onFailure));
   const actions = el("div", "actions quiz-actions");
   actions.append(showFinal, hide);
 
   panel.append(
-    el("h2", undefined, "Quiz"),
+    el("h2", undefined, t.quizTitle),
     startError,
     list,
     summary,
@@ -447,9 +439,11 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     list.hidden = rows.length === 0;
     summary.textContent =
       quizzes.length === 0
-        ? "No questions yet. Add the first one below."
+        ? t.noQuestions
         : !open && expandedId === undefined
-          ? turnEndNote(quizzes, askedIds)
+          ? turnEndKind(quizzes, askedIds) === "all-asked"
+            ? t.allAsked
+            : t.endOfList
           : "";
     add.disabled = editing !== null;
     reorderHint.hidden = quizzes.length < 2;
@@ -471,7 +465,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     const seconds = countdownSeconds(quiz.closesAt, Date.now());
     timeFill.style.width = `${Math.min(1, remaining / QUIZ_DURATION_MS) * 100}%`;
     timeBar.setAttribute("aria-valuenow", String(seconds));
-    timeLeft.textContent = `${seconds}s left`;
+    timeLeft.textContent = t.timeLeft(seconds);
     answered.textContent = String(quiz.answerCount);
   };
 
@@ -481,7 +475,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     closeNow.disabled = !controls.canClose;
     showFinal.disabled = !controls.canShowFinal;
     hide.disabled = !controls.canHide;
-    hint.textContent = controls.hint ?? "";
+    hint.textContent = controls.hint === null ? "" : t.disconnectedHint;
     hint.hidden = controls.hint === null;
   }
 

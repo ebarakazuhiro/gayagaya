@@ -3,6 +3,7 @@ import type { ControlEvent, PreparedQuiz } from "../shared/types";
 import { PreparedQuizzes } from "./preparedQuizzes";
 import type { QuizListStore } from "./quizListStore";
 import { UserFacingError } from "./userFacingError";
+import { mainDictionaries } from "./texts";
 
 const input = (question: string) => ({
   question,
@@ -47,6 +48,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   quizzes = new PreparedQuizzes({
     store,
+    texts: mainDictionaries.en,
     emitControl: (e) => events.push(e),
     newId: () => `id-${(ids += 1)}`,
   });

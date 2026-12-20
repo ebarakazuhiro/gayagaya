@@ -5,6 +5,7 @@ import { buildExportPayload, exportFileName, writeExport } from "./main/exportRo
 import { RoomController } from "./main/roomController";
 import { createQuizListStore } from "./main/quizListStore";
 import { createRoomStore } from "./main/roomStore";
+import { mainTextsFor } from "./main/texts";
 import { resolveServerUrl } from "./main/serverUrl";
 import { createControlWindow, createOverlayWindow } from "./main/windows";
 import { overlaySoundEnabled } from "./shared/overlaySound";
@@ -20,14 +21,27 @@ const sendTo = (win: BrowserWindow | undefined, channel: string, payload: unknow
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 };
 
-const controller = new RoomController({
-  server: resolveServerUrl({ packaged: app.isPackaged, configured: GAYAGAYA_SERVER_URL }),
-  roomsDir: path.join(app.getPath("userData"), "rooms"),
-  store: createRoomStore(path.join(app.getPath("userData"), "room.json")),
-  quizStore: createQuizListStore(path.join(app.getPath("userData"), "quizzes.json")),
-  emitControl: (event) => sendTo(controlWindow, "gayagaya:control", event),
-  emitOverlay: (event) => sendTo(overlayWindow, "gayagaya:overlay", event),
-});
+/** 端末の言語の並び。空のときは、アプリのロケールだけを使う。 */
+const preferredLanguages = (): readonly string[] => {
+  const languages = app.getPreferredSystemLanguages();
+  return languages.length > 0 ? languages : [app.getLocale()];
+};
+
+// 言語を調べるのは `app` の準備ができてから (`getLocale` は準備前に呼べない)。窓と IPC は準備のあとにしか動かないので、ハンドラーが使うときには作ってある。
+let controller: RoomController;
+
+const createController = (): RoomController => {
+  const texts = mainTextsFor(preferredLanguages());
+  return new RoomController({
+    server: resolveServerUrl({ packaged: app.isPackaged, configured: GAYAGAYA_SERVER_URL }),
+    roomsDir: path.join(app.getPath("userData"), "rooms"),
+    store: createRoomStore(path.join(app.getPath("userData"), "room.json"), texts),
+    quizStore: createQuizListStore(path.join(app.getPath("userData"), "quizzes.json"), texts),
+    texts,
+    emitControl: (event) => sendTo(controlWindow, "gayagaya:control", event),
+    emitOverlay: (event) => sendTo(overlayWindow, "gayagaya:overlay", event),
+  });
+};
 
 const overlaySoundEvent = (): OverlayEvent => ({
   type: "sound",
@@ -123,10 +137,12 @@ const openControlWindow = (): void => {
 };
 
 app.whenReady().then(() => {
+  controller = createController();
   Menu.setApplicationMenu(
     Menu.buildFromTemplate(
       buildAppMenuTemplate({
         appName: app.name,
+        checkForUpdatesLabel: mainTextsFor(preferredLanguages()).checkForUpdates,
         openUrl: (url) => void shell.openExternal(url).catch(console.error),
       }),
     ),

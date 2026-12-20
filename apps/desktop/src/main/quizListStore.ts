@@ -3,6 +3,7 @@ import path from "node:path";
 import * as v from "valibot";
 import { quizFieldsSchema } from "../shared/quizInput";
 import type { PreparedQuiz } from "../shared/types";
+import type { MainTexts } from "./texts";
 import { UserFacingError } from "./userFacingError";
 
 /**
@@ -20,9 +21,7 @@ export type QuizListStore = Readonly<{
   save: (quizzes: readonly PreparedQuiz[]) => Promise<void>;
 }>;
 
-const DAMAGED_MESSAGE = "The saved quiz list is damaged. Fix or remove the file to continue.";
-
-export const createQuizListStore = (file: string): QuizListStore => ({
+export const createQuizListStore = (file: string, texts: MainTexts): QuizListStore => ({
   load: async () => {
     let text: string;
     try {
@@ -35,10 +34,10 @@ export const createQuizListStore = (file: string): QuizListStore => ({
     try {
       json = JSON.parse(text);
     } catch {
-      throw new UserFacingError(DAMAGED_MESSAGE);
+      throw new UserFacingError(texts.quizListDamaged);
     }
     const stored = v.safeParse(storedListSchema, json);
-    if (!stored.success) throw new UserFacingError(DAMAGED_MESSAGE);
+    if (!stored.success) throw new UserFacingError(texts.quizListDamaged);
     return stored.output.quizzes;
   },
 

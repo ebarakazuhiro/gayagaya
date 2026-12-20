@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseQuizInput } from "./quizInput";
+import { quizInputMessages } from "./quizInputTexts";
 
 const valid = { question: "  What is 1+1?  ", choices: ["1", "2", "3", "4"], correct: "B" };
 
 describe("出題の検証", () => {
   it("前後の空白を取り除いて通す", () => {
-    expect(parseQuizInput(valid)).toEqual({
+    expect(parseQuizInput(valid, quizInputMessages.en)).toEqual({
       ok: true,
       input: { question: "What is 1+1?", choices: ["1", "2", "3", "4"], correct: "B" },
     });
@@ -31,12 +32,26 @@ describe("出題の検証", () => {
     ["改行を含む", { ...valid, question: "a\nb" }, "control characters"],
     ["オブジェクトでない", "nope", "The quiz isn't valid."],
   ])("%s は落とし、理由を返す", (_label, raw, message) => {
-    const result = parseQuizInput(raw);
+    const result = parseQuizInput(raw, quizInputMessages.en);
     expect(result.ok).toBe(false);
     expect(!result.ok && result.message).toContain(message);
   });
 
+  it("理由の文は、渡した言語の辞書から選ぶ", () => {
+    const raw = { ...valid, question: "   " };
+    expect(parseQuizInput(raw, quizInputMessages.ja)).toEqual({
+      ok: false,
+      message: quizInputMessages.ja["question-empty"],
+    });
+    expect(parseQuizInput("nope", quizInputMessages.ja)).toEqual({
+      ok: false,
+      message: quizInputMessages.ja.invalid,
+    });
+  });
+
   it("絵文字はコードポイントで数える", () => {
-    expect(parseQuizInput({ ...valid, question: "🎉".repeat(100) }).ok).toBe(true);
+    expect(parseQuizInput({ ...valid, question: "🎉".repeat(100) }, quizInputMessages.en).ok).toBe(
+      true,
+    );
   });
 });
