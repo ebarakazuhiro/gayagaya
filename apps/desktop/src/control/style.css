@@ -677,8 +677,15 @@ input:disabled {
 }
 
 /* 出題中の問題が一覧から消えたときの行。本文の列が無いので、行いっぱいに使う。 */
-.quiz-row-expanded > .quiz-live {
+.quiz-row-expanded > .quiz-live:only-child {
   grid-column: 1 / -1;
+}
+
+/* Start と出題中の枠は本文の列だけだと狭く、文字が折り返すので、番号の列から右端まで使う。 */
+.quiz-row-expanded > .quiz-start,
+.quiz-row-expanded > .quiz-live {
+  grid-column: 2 / -1;
+  margin-inline-end: var(--space-2);
 }
 
 /* 本文の列。左右の余白は、閉じた行の問題文 (button.quiz-show) と同じにして、文字の左端を揃える。 */

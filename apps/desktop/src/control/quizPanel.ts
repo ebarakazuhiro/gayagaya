@@ -337,11 +337,11 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       letters.append(answer);
     });
     body.append(el("p", "quiz-question", quiz.question), letters);
-    if (current.quiz.kind === "open") body.append(liveBlock(number));
-    else {
-      body.append(startButton(quiz.id, `Start question ${number}`, "primary quiz-start"));
-    }
-    item.append(grip, mark, body, edit);
+    const action =
+      current.quiz.kind === "open"
+        ? liveBlock(number)
+        : startButton(quiz.id, `Start question ${number}`, "primary quiz-start");
+    item.append(grip, mark, body, edit, action);
     return item;
   };
 
