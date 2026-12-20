@@ -15,7 +15,6 @@ import {
   QUIZ_OPEN_MIN_INTERVAL_MS,
   REACTION_MIN_ACCEPT_INTERVAL_MS,
   REACTION_REQUESTS_PER_IP_PER_10S,
-  ROOM_NOT_FOUND_MESSAGE,
   SIGN_IN_CALLBACKS_PER_IP_PER_MINUTE,
   SIGN_IN_STARTS_PER_IP_PER_MINUTE,
   hostMessageSchema,
@@ -33,7 +32,7 @@ import {
 import { DurableObject } from "cloudflare:workers";
 import * as v from "valibot";
 import { CommentQueue } from "./commentQueue";
-import { errorResponse } from "./http";
+import { errorResponse, roomNotFound } from "./http";
 import { IntervalLimiter, SlidingWindowLimiter } from "./rateLimit";
 import { QUIZ_KEY, remainingMs, type OpenQuiz } from "./quizState";
 import { CONFIG_KEY, accessOf, expiresAtOf, isExpired, type RoomConfig } from "./roomConfig";
@@ -244,7 +243,7 @@ export class Room extends DurableObject<Env> {
    * ここでは読むだけ。ヘッダーが無い・読めない接続は受け付けない。
    */
   override async fetch(request: Request): Promise<Response> {
-    if (!this.activeConfig()) return errorResponse(404, ROOM_NOT_FOUND_MESSAGE);
+    if (!this.activeConfig()) return roomNotFound();
     if ((request.headers.get("Upgrade") ?? "").toLowerCase() !== "websocket") {
       return errorResponse(426, "Connect with a WebSocket.");
     }
