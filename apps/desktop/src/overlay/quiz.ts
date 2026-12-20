@@ -1,4 +1,4 @@
-import { QUIZ_CHOICES, type QuizChoice } from "@gayagaya/shared";
+import { quizChoicesFor, type QuizChoice } from "@gayagaya/shared";
 import type { QuizRankingEntry, QuizView } from "../shared/types";
 import type { SoundEngine } from "./sound/engine";
 import { barRatio, countdownLabel } from "./quizFormat";
@@ -32,7 +32,10 @@ const choiceCell = (letter: QuizChoice, text: string): HTMLElement => {
 
 const choiceGrid = (choices: readonly string[]): HTMLElement => {
   const grid = node("div", "quiz-choices");
-  QUIZ_CHOICES.forEach((letter, index) => grid.append(choiceCell(letter, choices[index] ?? "")));
+  // 選択肢の数 (2〜4) だけ、A から順に並べる。
+  quizChoicesFor(choices.length).forEach((letter, index) =>
+    grid.append(choiceCell(letter, choices[index] ?? "")),
+  );
   return grid;
 };
 
