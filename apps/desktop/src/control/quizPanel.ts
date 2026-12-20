@@ -388,7 +388,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     if (editing?.id === null) rows.push(editorRow());
     list.replaceChildren(...rows);
     list.hidden = rows.length === 0;
-    add.disabled = editing?.id === null;
+    add.disabled = editing !== null;
     reorderHint.hidden = quizzes.length < 2;
 
     if (keep) {
