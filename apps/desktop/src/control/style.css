@@ -1,24 +1,46 @@
+/*
+ * 見た目は端末の設定で切り替える。明るい設定は「昼のステッカー」(濃い輪郭と、ずらした影の付いたパステル)、
+ * 暗い設定は「夜のパーティ」(暗い面に 5 色のネオン)。部品の規則はトークンだけを読み、
+ * 2 つの見た目の違いは、ここの値 (色・輪郭の太さ・影・押したときの動き) だけにする。
+ * 参加者のページ (apps/server/src/web/style.css) と同じ値を写して持つ (別のバンドルなので)。
+ */
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  /* 参加者のページ (apps/server/src/web/style.css) と同じトークン。別のバンドルなので、値を写して持つ。 */
-  --bg: #0d0e12;
-  --surface: #16181d;
-  --surface-2: #1d2027;
-  --surface-3: #272a33;
-  --line: #2c303a;
-  --line-strong: #444958;
-  --text: #f3f4f7;
-  --text-muted: #a3a7b5;
-  --text-faint: #8a8f9e;
-  --accent: #ffcb3d;
-  --mark-yellow: var(--accent);
-  --mark-coral: #ff6b5e;
+  /* 昼 (既定)。紙の地に、墨色の輪郭とパステル。 */
+  --ink: #1b1530;
+  --bg: #fff6e0;
+  --surface: #ffffff;
+  --surface-2: #fffdf7;
+  --surface-3: #ffe9b0;
+  --line: var(--ink);
+  --line-strong: var(--ink);
+  --divider: color-mix(in srgb, var(--ink) 16%, transparent);
+  --text: var(--ink);
+  --text-muted: #4a4266;
+  --text-faint: #675f82;
+  /* 強調は桃色。 */
+  --accent: #ff5f8f;
+  --accent-ink: var(--ink);
+  --focus: var(--ink);
+  --mark-yellow: #ffd23f;
+  --mark-coral: #ff8fab;
   --mark-mint: #5fd6b0;
-  --accent-ink: #1f1600;
-  --danger: #ff8a80;
-  --warn: #ff9a4a;
-  --ok: #4fd1a0;
+  --mark-outline: var(--ink);
+  /* 金額の札: 昼は色の付いた札に墨色の字、夜は色の付いた字。 */
+  --amount-fill: 100%;
+  --amount-tint: 0%;
+  --danger: #b3261e;
+  --warn: #9a4a00;
+  --ok: #3ddc97;
+
+  /* 部品の作り。昼は 2px の輪郭とずらした影、押すと影の上へ沈む。 */
+  --border-w: 2px;
+  --btn-edge: var(--ink);
+  --shadow-card: 4px 4px 0 var(--ink);
+  --shadow-sm: 3px 3px 0 var(--ink);
+  --press: 3px;
+  --press-scale: 1;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -27,11 +49,11 @@
   --space-5: 24px;
   --space-6: 32px;
 
-  /* 角丸は大きさで決める。小さい部品 4〜6、操作部品と行 8〜10、カード 16。 */
+  /* 角丸は大きさで決める。小さい部品 4〜6、操作部品と行 8〜10、カード 20。 */
   --radius-xs: 4px;
   --radius-row: 8px;
   --radius-control: 10px;
-  --radius-card: 16px;
+  --radius-card: 20px;
 
   --text-xs: 12px;
   --text-sm: 14px;
@@ -47,6 +69,47 @@
   --font:
     system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
     "Yu Gothic", sans-serif;
+}
+
+/* 夜 (端末が暗い設定のとき)。暗い面に、5 色のパーティカラー。 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #120f1a;
+    --surface: #1a1624;
+    --surface-2: #1f1a2b;
+    --surface-3: #2c2640;
+    --line: #2f2842;
+    --line-strong: #3a3349;
+    --divider: #2f2842;
+    --text: #f5f3fa;
+    --text-muted: #c9c3d8;
+    --text-faint: #a8a0bd;
+    --accent: #ffcb3d;
+    --accent-ink: #1f1600;
+    --focus: var(--accent);
+    --mark-yellow: #ffcb3d;
+    --mark-coral: #ff5fa2;
+    --mark-mint: #5fd6b0;
+    --mark-outline: none;
+    --amount-fill: 0%;
+    --amount-tint: 100%;
+    --danger: #ff8a80;
+    --warn: #ff9a4a;
+    --ok: #5fd6b0;
+
+    --border-w: 1px;
+    --btn-edge: transparent;
+    --shadow-card: none;
+    --shadow-sm: none;
+    --press: 0px;
+    --press-scale: 0.97;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 *,
@@ -70,7 +133,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -99,6 +162,8 @@ body::before {
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
+  /* 縦に流れる枠は影を切るので、昼のカードのずらした影 (4px) の分だけ右と下に余白を取る。 */
+  padding: 0 var(--space-1) var(--space-1) 0;
   overflow-y: auto;
 }
 
@@ -124,6 +189,16 @@ h1 {
   fill: var(--mark-yellow);
 }
 
+/* 昼の地では黄色・桃色・緑が薄いので、色の付いた字だけ墨色で縁取る (夜は縁取りなし)。 */
+.wordmark-yellow,
+.wordmark-coral,
+.wordmark-mint {
+  stroke: var(--mark-outline);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
 .wordmark-coral {
   fill: var(--mark-coral);
 }
@@ -136,10 +211,11 @@ h1 {
 button {
   min-height: 36px;
   padding: 0 var(--space-4);
-  border: 1px solid var(--line-strong);
+  border: var(--border-w) solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--surface-2);
   color: var(--text);
+  box-shadow: var(--shadow-sm);
   font: inherit;
   font-size: var(--text-sm);
   font-weight: 600;
@@ -147,11 +223,18 @@ button {
   transition:
     background-color 0.12s var(--ease),
     border-color 0.12s var(--ease),
-    color 0.12s var(--ease);
+    color 0.12s var(--ease),
+    transform 0.12s var(--ease),
+    box-shadow 0.12s var(--ease);
 }
 
 button:hover:not(:disabled) {
   background: var(--surface-3);
+}
+
+button:active:not(:disabled) {
+  transform: translate(var(--press), var(--press)) scale(var(--press-scale));
+  box-shadow: none;
 }
 
 button:disabled {
@@ -162,20 +245,22 @@ button:disabled {
 button.primary {
   min-height: 48px;
   padding: 0 var(--space-5);
-  border-color: transparent;
+  border-color: var(--btn-edge);
   background: var(--accent);
   color: var(--accent-ink);
   font-size: var(--text-md);
+  font-weight: 700;
 }
 
 button.primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 88%, white);
+  background: color-mix(in srgb, var(--accent) 88%, var(--surface));
 }
 
 /* 取り返しのつかない操作。普段は目立たせず、触れたときに危険と分かる色にする。 */
 button.danger {
   border-color: var(--line-strong);
   background: transparent;
+  box-shadow: none;
   color: var(--text-muted);
 }
 
@@ -195,9 +280,9 @@ input[type="checkbox"] {
 input[type="text"] {
   min-height: 36px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
+  border: var(--border-w) solid var(--line-strong);
   border-radius: var(--radius-control);
-  background: var(--bg);
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
   font-size: var(--text-sm);
@@ -214,9 +299,10 @@ input:disabled {
 /* ルーム欄。中身が無い (状態待ち) あいだは枠も出さない。 */
 .room {
   padding: var(--space-5);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .room:empty {
@@ -311,6 +397,7 @@ input:disabled {
   max-width: 320px;
   aspect-ratio: 1;
   padding: var(--space-3);
+  border: var(--border-w) solid var(--btn-edge);
   border-radius: var(--space-3);
   background: var(--accent);
 }
@@ -353,7 +440,7 @@ input:disabled {
   gap: var(--space-2);
   margin-top: var(--space-4);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--divider);
 }
 
 .actions .danger {
@@ -363,7 +450,7 @@ input:disabled {
 .message {
   margin: 0;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--text-muted);
@@ -413,7 +500,7 @@ input:disabled {
   gap: var(--space-2);
   height: 40px;
   padding: 0 var(--space-3);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .panel h2 {
@@ -450,7 +537,7 @@ input:disabled {
 .comment-row,
 .user-row {
   content-visibility: auto;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--divider);
 }
 
 .comment-row:hover,
@@ -497,8 +584,13 @@ input:disabled {
   font-variant-emoji: text;
 }
 
+/* 金額の色は --amount-color (薄い黄色は明るい地では文字にできないので、昼は札の地に使う)。 */
 .superchat {
-  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--amount-color) var(--amount-fill), transparent);
+  color: color-mix(in srgb, var(--amount-color) var(--amount-tint), var(--text));
+  font-weight: 700;
 }
 
 /* 行の削除は、押すまでは枠も地も付けない。 */
@@ -509,6 +601,7 @@ input:disabled {
   padding: 0 var(--space-3);
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--text-muted);
 }
 
@@ -574,9 +667,10 @@ input:disabled {
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-5);
-  border: 1px solid var(--line);
+  border: var(--border-w) solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .quiz[hidden] {
