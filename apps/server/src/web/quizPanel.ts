@@ -77,6 +77,7 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
     countdown?: HTMLElement;
     fill?: HTMLElement;
     status?: HTMLElement;
+    picked?: HTMLElement;
     buttons: readonly HTMLButtonElement[];
   }> = { buttons: [] };
 
@@ -98,27 +99,26 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
     return row;
   };
 
-  const choosing = (state: Extract<QuizUi, { kind: "choosing" }>): HTMLElement[] => {
+  /** 出題中の欄。選ぶ状態と答え済みの状態で同じボタンを使い回し、答えるたびに作り直さない (押している指の下のボタンが入れ替わらないように)。 */
+  const open = (state: Extract<QuizUi, { kind: "choosing" | "answered" }>): HTMLElement[] => {
     const grid = element("div", "quiz-answers");
     const buttons = quizChoicesFor(state.choiceCount).map((letter) => {
       const button = element("button", "quiz-answer", letter);
       button.type = "button";
+      button.dataset.choice = letter;
       button.setAttribute("aria-label", t.quizAnswerLabel(letter));
       button.addEventListener("click", () => {
+        // 選んでいるものをもう一度押しても送らない。
+        if (ui.kind === "answered" && ui.choice === letter) return;
         if (sendAnswer(state.quizId, letter)) dispatch({ type: "answered", choice: letter });
       });
       grid.appendChild(button);
       return button;
     });
-    const status = element("p", "quiz-status", t.quizPickHint);
-    live = { ...live, buttons, status };
-    return [timerRow(), grid, status];
-  };
-
-  const answered = (state: Extract<QuizUi, { kind: "answered" }>): HTMLElement[] => {
-    const status = element("p", "quiz-status", t.quizWaiting);
-    live = { ...live, status };
-    return [element("p", "quiz-picked", t.quizPicked(state.choice)), timerRow(), status];
+    const picked = element("p", "quiz-picked");
+    const status = element("p", "quiz-status");
+    live = { ...live, buttons, status, picked };
+    return [picked, timerRow(), grid, status];
   };
 
   const result = (state: Extract<QuizUi, { kind: "result" }>): HTMLElement[] => {
@@ -142,7 +142,9 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
     const key =
       ui.kind === "none"
         ? "none"
-        : `${ui.kind}:${ui.quizId}:${ui.kind === "answered" ? ui.choice : ""}`;
+        : ui.kind === "result"
+          ? `result:${ui.quizId}`
+          : `open:${ui.quizId}`;
     if (key !== drawn) {
       const wasResult = drawn.startsWith("result");
       drawn = key;
@@ -150,12 +152,7 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
       root.className = `quiz-panel${ui.kind === "result" ? (ui.you ? " is-correct" : " is-quiet") : ""}`;
       if (ui.kind === "none") root.replaceChildren();
       else {
-        const body =
-          ui.kind === "choosing"
-            ? choosing(ui)
-            : ui.kind === "answered"
-              ? answered(ui)
-              : result(ui);
+        const body = ui.kind === "result" ? result(ui) : open(ui);
         const title = ui.kind === "result" ? [] : [element("h2", "quiz-title", t.quizTitle)];
         root.replaceChildren(...title, ...body);
         if (ui.kind === "result" && ui.you && !wasResult) burstConfetti(root);
@@ -174,13 +171,25 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
       const ratio = Math.min(1, Math.max(0, (ui.deadlineAt - now) / QUIZ_DURATION_MS));
       live.fill.style.transform = `scaleX(${ratio})`;
     }
-    for (const button of live.buttons) button.disabled = !connected || timesUp;
-    if (ui.kind === "choosing" && live.status) {
+    const chosen = ui.kind === "answered" ? ui.choice : null;
+    for (const button of live.buttons) {
+      button.disabled = !connected || timesUp;
+      const isChosen = button.dataset.choice === chosen;
+      button.setAttribute("aria-pressed", String(isChosen));
+      button.classList.toggle("is-chosen", isChosen);
+    }
+    if (live.picked) {
+      live.picked.textContent = chosen ? t.quizPicked(chosen) : "";
+      live.picked.hidden = !chosen;
+    }
+    if (live.status) {
       live.status.textContent = !connected
         ? t.quizOffline
         : timesUp
           ? t.quizTimesUp
-          : t.quizPickHint;
+          : chosen
+            ? t.quizChangeHint
+            : t.quizPickHint;
     }
   }
 

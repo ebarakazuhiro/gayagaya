@@ -1140,6 +1140,17 @@ a {
   color: var(--accent-ink);
 }
 
+/* 選んでいる答え。色だけに頼らず、太い枠と ✓ でも示す。選び直せるあいだも、どれを選んだかが分かる。 */
+.quiz-answer.is-chosen {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.quiz-answer.is-chosen::after {
+  content: " ✓";
+}
+
 .quiz-answer:disabled {
   opacity: 0.4;
   cursor: default;

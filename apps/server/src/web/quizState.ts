@@ -17,7 +17,14 @@ type Result = Extract<ParticipantEvent, { type: "quiz-result" }>;
 export type QuizUi = Readonly<
   | { kind: "none" }
   | { kind: "choosing"; quizId: string; choiceCount: number; deadlineAt: number; until: number }
-  | { kind: "answered"; quizId: string; deadlineAt: number; until: number; choice: QuizChoice }
+  | {
+      kind: "answered";
+      quizId: string;
+      choiceCount: number;
+      deadlineAt: number;
+      until: number;
+      choice: QuizChoice;
+    }
   | { kind: "result"; quizId: string; correct: QuizChoice; you: Result["you"]; until: number }
 >;
 
@@ -51,16 +58,17 @@ export const reduceQuizUi = (state: QuizUi, action: QuizUiAction, now: number): 
         };
       }
       const base = waiting(event.quizId, now + event.remainingMs);
-      // 同じ出題の open が重ねて届いても (再接続)、答え済みなら選び直しに戻さず、締め切りだけ合わせ直す。
+      // 同じ出題の open が重ねて届いても (再接続)、答え済みなら選び直しに戻さず、締め切りだけ合わせ直す。サーバーが最新の選択肢を持っていれば、そちらを優先する。
       const known =
         state.kind === "answered" && state.quizId === event.quizId ? state.choice : null;
       const choice = event.answered ?? known;
       return choice
-        ? { kind: "answered", ...base, choice }
+        ? { kind: "answered", ...base, choiceCount: event.choiceCount, choice }
         : { kind: "choosing", ...base, choiceCount: event.choiceCount };
     }
+    // 締め切りまでは何度でも選び直せる。サーバーは最後の答えを持つ。
     case "answered":
-      return state.kind === "choosing"
+      return (state.kind === "choosing" || state.kind === "answered") && now < state.deadlineAt
         ? { ...state, kind: "answered", choice: action.choice }
         : state;
     case "tick":

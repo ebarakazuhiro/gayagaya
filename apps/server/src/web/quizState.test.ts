@@ -70,6 +70,39 @@ describe("参加者のクイズの画面の状態", () => {
     });
   });
 
+  it("答え済みでも、締め切りまでは別の選択肢を選び直せる (選択肢の数は保つ)", () => {
+    const twoChoices = { ...open(), choiceCount: 2 };
+    const answered = run(
+      initialQuizUi,
+      { type: "event", event: twoChoices },
+      { type: "answered", choice: "A" },
+      { type: "answered", choice: "B" },
+    );
+    expect(answered).toMatchObject({ kind: "answered", choice: "B", choiceCount: 2 });
+  });
+
+  it("答え済みで、再接続の quiz-open がサーバーの持つ最新の選択肢を運んできたら、それに合わせる", () => {
+    const answered = run(
+      initialQuizUi,
+      { type: "event", event: open() },
+      { type: "answered", choice: "A" },
+    );
+    expect(run(answered, { type: "event", event: open(5000, "C") })).toMatchObject({
+      kind: "answered",
+      choice: "C",
+    });
+  });
+
+  it("締め切りを過ぎたあとの選び直しは無視する", () => {
+    const answered = run(
+      initialQuizUi,
+      { type: "event", event: open(1000) },
+      { type: "answered", choice: "A" },
+    );
+    const late = reduceQuizUi(answered, { type: "answered", choice: "B" }, NOW + 1000);
+    expect(late).toMatchObject({ kind: "answered", choice: "A" });
+  });
+
   it("選ぶ状態でないときの answered は無視する", () => {
     expect(run(initialQuizUi, { type: "answered", choice: "A" })).toEqual(initialQuizUi);
   });

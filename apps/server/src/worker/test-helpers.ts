@@ -149,10 +149,14 @@ export const connectHostWs = async (room: RoomCreated) => {
   const ws = res.webSocket;
   if (!ws) throw new Error("WebSocket upgrade did not return a webSocket");
   ws.accept();
+  // 参加者の人数 (`participants`) は別に控える。コメントなどの件数を数える既存のテストが、人数の通知で数え違えないように。
   const events: ServerEvent[] = [];
+  const participantCounts: number[] = [];
   let closed = false;
   ws.addEventListener("message", (event) => {
-    events.push(v.parse(serverEventSchema, JSON.parse(event.data as string)));
+    const parsed = v.parse(serverEventSchema, JSON.parse(event.data as string));
+    if (parsed.type === "participants") participantCounts.push(parsed.count);
+    else events.push(parsed);
   });
   ws.addEventListener("close", () => {
     closed = true;
@@ -164,7 +168,7 @@ export const connectHostWs = async (room: RoomCreated) => {
     }
     throw new Error(`expected ${count} events, got ${events.length}`);
   };
-  return { ws, events, waitForCount, isClosed: () => closed };
+  return { ws, events, participantCounts, waitForCount, isClosed: () => closed };
 };
 
 /** 新しく接続して、最初の snapshot に載っているコメントを返す。 */

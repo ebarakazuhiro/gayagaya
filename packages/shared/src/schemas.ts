@@ -202,6 +202,12 @@ export const serverEventSchema = v.variant("type", [
     user: sessionUserSchema,
     elapsedMs: v.pipe(v.number(), v.integer(), v.minValue(0)),
   }),
+  // いまつながっている参加者の接続の数。ホストがつながったときと、増減したときに届く。名前も ID も載せない。
+  // 古いアプリ (0.0.7 まで) はこの種類を知らず、検証に落ちたメッセージとして捨てる (接続は切れない)。
+  v.object({
+    type: v.literal("participants"),
+    count: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  }),
 ]);
 
 /** ホストアプリからサーバーへ送るメッセージ。`ack` は seq 以下のコメントをサーバーが捨ててよい合図。 */

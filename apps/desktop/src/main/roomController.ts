@@ -327,6 +327,10 @@ export class RoomController {
       this.quiz.handleAnswer(event);
       return;
     }
+    if (event.type === "participants") {
+      this.quiz.setParticipants(event.count);
+      return;
+    }
     const isSnapshot = event.type === "snapshot";
     const delivered = isSnapshot ? event.comments : [event.comment];
     // 届いた順に 1 件ずつ、封を開け、保存して、ack する (ack は保存が終わってから送るため。封を開けるのは非同期なので、列に並べないと順番が崩れる)。
