@@ -94,6 +94,8 @@ const flush = async (): Promise<void> => {
 let dir: string;
 let control: ControlEvent[];
 let overlay: OverlayEvent[];
+/** テストが作った controller。終わったら止める (止めないと、切れた接続の再接続が後のテストの最中に走り、FakeSocket.current を奪う)。 */
+let controllers: RoomController[] = [];
 
 const roomStore = (overrides: Partial<RoomStore> = {}): RoomStore => ({
   canPersist: async () => true,
@@ -112,8 +114,8 @@ const newController = (
   store: RoomStore,
   emitOverlay: (event: OverlayEvent) => void = (e) => overlay.push(e),
   quizStore: QuizListStore = memoryQuizStore(),
-): RoomController =>
-  new RoomController({
+): RoomController => {
+  const controller = new RoomController({
     server: { ok: true, origin: ORIGIN },
     roomsDir: path.join(dir, "rooms"),
     store,
@@ -121,6 +123,9 @@ const newController = (
     emitControl: (e) => control.push(e),
     emitOverlay,
   });
+  controllers.push(controller);
+  return controller;
+};
 
 const openSocket = async (): Promise<FakeSocket> => {
   await flush();
@@ -159,6 +164,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  for (const controller of controllers) controller.stop();
+  controllers = [];
   vi.unstubAllGlobals();
   await fs.rm(dir, { recursive: true, force: true });
 });
