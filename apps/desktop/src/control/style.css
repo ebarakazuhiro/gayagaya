@@ -22,6 +22,8 @@
   /* 強調は桃色。 */
   --accent: #ff5f8f;
   --accent-ink: var(--ink);
+  /* 文字に使う強調色。桃色は文字には薄いので濃い桃色。 */
+  --accent-text: #b3124f;
   --focus: var(--ink);
   --mark-yellow: #ffd23f;
   --mark-coral: #ff8fab;
@@ -39,6 +41,10 @@
   --btn-edge: var(--ink);
   --shadow-card: 4px 4px 0 var(--ink);
   --shadow-sm: 3px 3px 0 var(--ink);
+  /* 出題カード。昼は墨色の輪郭に桃色のずらした影、夜は強調色の輪郭で影なし。 */
+  --card-edge: var(--border-w) solid var(--line-strong);
+  --card-shadow: 4px 4px 0 var(--accent);
+  --chip-bg: var(--surface);
   --press: 3px;
   --press-scale: 1;
 
@@ -86,6 +92,7 @@
     --text-faint: #a8a0bd;
     --accent: #ffcb3d;
     --accent-ink: #1f1600;
+    --accent-text: var(--accent);
     --focus: var(--accent);
     --mark-yellow: #ffcb3d;
     --mark-coral: #ff5fa2;
@@ -101,6 +108,9 @@
     --btn-edge: transparent;
     --shadow-card: none;
     --shadow-sm: none;
+    --card-edge: 2px solid var(--accent);
+    --card-shadow: none;
+    --chip-bg: var(--surface-3);
     --press: 0px;
     --press-scale: 0.97;
   }
@@ -739,9 +749,10 @@ input:disabled {
   gap: 14px;
   margin-block: var(--space-2);
   padding: var(--space-4);
-  border: 2px solid var(--accent);
+  border: var(--card-edge);
   border-radius: var(--radius-card);
   background: var(--surface-2);
+  box-shadow: var(--card-shadow);
 }
 
 .quiz-card-header {
@@ -793,15 +804,15 @@ input:disabled {
   min-height: 44px;
   box-sizing: border-box;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line-strong);
+  border: var(--border-w) solid var(--line-strong);
   border-radius: var(--radius-control);
-  background: var(--surface-3);
+  background: var(--chip-bg);
   overflow-wrap: anywhere;
 }
 
 .quiz-chip-letter {
   flex: none;
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 800;
 }
 
@@ -901,6 +912,7 @@ button.quiz-show {
   padding: 0 var(--space-2);
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: inherit;
   text-align: left;
 }
@@ -930,7 +942,14 @@ button.quiz-icon {
   padding: 0;
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--text-muted);
+}
+
+/* 静かなボタンは押しても沈めない (汎用の :active の方が詳細度が高いので重ねて打ち消す)。 */
+button.quiz-icon:active:not(:disabled),
+button.quiz-show:active:not(:disabled) {
+  transform: none;
 }
 
 button.quiz-icon:hover:not(:disabled) {
