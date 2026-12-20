@@ -161,3 +161,10 @@ export const HEAT_REACTION_WEIGHT = 0.2;
 export const FEVER_ON_SCORE = 15;
 /** この得点を下回ったら FEVER を終える。入る値より低くして、境目での点滅を防ぐ。 */
 export const FEVER_OFF_SCORE = 8;
+/**
+ * ホストのアプリが生存確認に送る文字列と、サーバーが返す文字列。
+ * サーバーは `setWebSocketAutoResponse` で答えるので、Durable Object は起きない。
+ * JSON ではない固定の文字列にしてあり、受け取った側は `ServerEvent` として読まずに先に見分ける。
+ */
+export const WS_PING = "ping";
+export const WS_PONG = "pong";

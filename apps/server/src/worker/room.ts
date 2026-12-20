@@ -30,6 +30,8 @@ import {
   type SealedComment,
   type ServerEvent,
   type SessionUser,
+  WS_PING,
+  WS_PONG,
 } from "@gayagaya/shared";
 import { DurableObject } from "cloudflare:workers";
 import * as v from "valibot";
@@ -134,6 +136,8 @@ export class Room extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.queue = new CommentQueue(ctx.storage.sql, MAX_QUEUED_COMMENTS);
+    // 休止中の Durable Object を起こさずに ping へ答える。アラームでサーバーから ping する案は、起こすので採らない。
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(WS_PING, WS_PONG));
   }
 
   /** 設定を保存し、期限のアラームを仕掛ける。ルーム ID は乱数なので、既にあれば取り違えとして落とす。 */

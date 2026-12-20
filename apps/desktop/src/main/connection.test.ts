@@ -1,4 +1,4 @@
-import { MIN_SEALED_BODY_LENGTH, type ServerEvent } from "@gayagaya/shared";
+import { MIN_SEALED_BODY_LENGTH, WS_PING, WS_PONG, type ServerEvent } from "@gayagaya/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   HostConnection,
@@ -112,7 +112,11 @@ class FakeSocket {
     this.sent.push(data);
   }
 
-  close(): void {}
+  closed = false;
+
+  close(): void {
+    this.closed = true;
+  }
 }
 
 const flushMicrotasks = async (): Promise<void> => {
@@ -265,5 +269,94 @@ describe("HostConnection", () => {
     expect(connection.send({ type: "ack", seq: 7 })).toBe(true);
     expect(socket.sent.map((s) => JSON.parse(s))).toEqual([{ type: "ack", seq: 7 }]);
     connection.stop();
+  });
+
+  describe("生存確認", () => {
+    const open = async () => {
+      const ctx = setup(async () => Response.json({ ticket: "t" }));
+      ctx.connection.start(config);
+      await flushMicrotasks();
+      const socket = FakeSocket.instances[0] as FakeSocket;
+      socket.emit("open");
+      return { ...ctx, socket };
+    };
+
+    it("つないだあと、20 秒ごとに ping を送る", async () => {
+      const { socket, connection } = await open();
+      expect(socket.sent).toEqual([]);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(socket.sent).toEqual([WS_PING]);
+      socket.emit("message", { data: WS_PONG });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(socket.sent).toEqual([WS_PING, WS_PING]);
+      connection.stop();
+    });
+
+    it("pong はイベントとして読まず、検証のエラーも記録しない", async () => {
+      const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+      const { socket, recorded, connection } = await open();
+      socket.emit("message", { data: WS_PONG });
+      expect(recorded.events).toEqual([]);
+      expect(errorLog).not.toHaveBeenCalled();
+      connection.stop();
+    });
+
+    it("pong を一度受けたあと、ping に何も返らなければ 10 秒で閉じて再接続する", async () => {
+      const { socket, fetchMock, recorded, connection } = await open();
+      await vi.advanceTimersByTimeAsync(20_000);
+      socket.emit("message", { data: WS_PONG });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(socket.sent).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(socket.closed).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(socket.closed).toBe(true);
+      expect(recorded.statuses.at(-1)).toBe("disconnected");
+      // close イベントが来ない (半開きの) 接続でも、1 秒後に取り直す。
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      connection.stop();
+    });
+
+    it("pong 以外のイベントが届いても、生きている印として数える", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { socket, connection } = await open();
+      await vi.advanceTimersByTimeAsync(20_000);
+      socket.emit("message", { data: WS_PONG });
+      for (let i = 0; i < 3; i += 1) {
+        await vi.advanceTimersByTimeAsync(20_000);
+        socket.emit("message", {
+          data: JSON.stringify({ type: "comment", comment: validComment }),
+        });
+        expect(socket.closed).toBe(false);
+      }
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(socket.closed).toBe(false);
+      connection.stop();
+    });
+
+    it("pong を一度も受けていない接続 (ping に答えない古いサーバー) は閉じない", async () => {
+      const { socket, fetchMock, connection } = await open();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(socket.closed).toBe(false);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      connection.stop();
+    });
+
+    it("閉じたあと、stop したあと、タイマーは止まる", async () => {
+      const { socket, connection } = await open();
+      socket.emit("close", { code: 1006 });
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(socket.sent).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await flushMicrotasks();
+      const next = FakeSocket.instances[1] as FakeSocket;
+      next.emit("open");
+      connection.stop();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(next.sent).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });
