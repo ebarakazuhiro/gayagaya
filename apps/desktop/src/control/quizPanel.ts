@@ -1,4 +1,9 @@
-import { QUIZ_CHOICES, QUIZ_CHOICE_MAX_CHARS, QUIZ_QUESTION_MAX_CHARS } from "@gayagaya/shared";
+import {
+  QUIZ_CHOICES,
+  QUIZ_CHOICE_MAX_CHARS,
+  QUIZ_DURATION_MS,
+  QUIZ_QUESTION_MAX_CHARS,
+} from "@gayagaya/shared";
 import { parseQuizInput } from "../shared/quizInput";
 import { dropIndex, trackOpenId, turnEndNote, turnQuiz } from "../shared/quizList";
 import type {
@@ -173,7 +178,6 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     renderBody();
   }
 
-  const progress = el("p", "quiz-progress");
   const closeNow = button("Close now", () => void api.closeNow().catch(onFailure));
   const startError = el("p", "quiz-error");
   const notice = el("p", "quiz-error");
@@ -202,15 +206,24 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     return node;
   };
 
+  // 出題中の表示 (残り時間・回答数・Close now)。作り直しても要素は同じものを使い、ticker がこれを書き換える。
+  const timeFill = el("div", "quiz-time-fill");
+  const timeBar = el("div", "quiz-time");
+  timeBar.setAttribute("role", "progressbar");
+  timeBar.setAttribute("aria-label", "Time left");
+  timeBar.setAttribute("aria-valuemin", "0");
+  timeBar.setAttribute("aria-valuemax", String(QUIZ_DURATION_MS / 1000));
+  timeBar.append(timeFill);
+  const timeLeft = el("span", "quiz-time-left");
+  const answered = el("span", "quiz-answered-count");
+  const answeredLabel = el("span", "quiz-answered");
+  answeredLabel.append(answered, " answered");
   const live = el("div", "quiz-live");
-  const liveTitle = el("p", "quiz-live-title");
-  live.append(liveTitle, progress, closeNow);
-
-  /** 出題中の行の下に出す、状況と「Close now」。作り直しても要素は同じものを使う。 */
-  const liveBlock = (number: number): HTMLElement => {
-    liveTitle.textContent = number > 0 ? `Question ${number} is open` : "A question is open";
-    return live;
-  };
+  const liveTime = el("div", "quiz-live-row");
+  liveTime.append(timeBar, timeLeft);
+  const liveAnswers = el("div", "quiz-live-row");
+  liveAnswers.append(answeredLabel, closeNow);
+  live.append(liveTime, liveAnswers);
 
   const list = el("ol", "quiz-list");
   const summary = el("p", "note");
@@ -235,6 +248,12 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     for (const mark of list.querySelectorAll(".drop-before, .drop-after")) {
       mark.classList.remove("drop-before", "drop-after");
     }
+  };
+
+  const cardHeader = (grip: HTMLElement, label: HTMLElement, edit: HTMLElement): HTMLElement => {
+    const header = el("div", "quiz-card-header");
+    header.append(grip, label, el("span", "quiz-card-spacer"), edit);
+    return header;
   };
 
   const row = (quiz: PreparedQuiz, index: number, expanded: boolean): HTMLElement => {
@@ -297,9 +316,6 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       if (to !== null) moveTo(dropped, to);
     });
 
-    const mark = el("span", "quiz-num", String(number));
-    if (asked) mark.append(el("span", "quiz-check", "✓"));
-    mark.setAttribute("aria-label", asked ? `Question ${number}, asked` : `Question ${number}`);
     const edit = iconButton(
       "✎",
       `Edit question ${number}`,
@@ -309,6 +325,9 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     edit.disabled = editing !== null;
 
     if (!expanded) {
+      const mark = el("span", "quiz-num", String(number));
+      if (asked) mark.append(el("span", "quiz-check", "✓"));
+      mark.setAttribute("aria-label", asked ? `Question ${number}, asked` : `Question ${number}`);
       const show = button(
         "",
         () => {
@@ -325,23 +344,31 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       return item;
     }
 
-    item.classList.add("quiz-row-expanded");
-    const body = el("div", "quiz-body");
-    const letters = el("ul", "quiz-answers");
+    item.className = "quiz-card";
+    const label = el("span", "quiz-card-label", `Question ${number}`);
+    if (asked) {
+      const check = el("span", "quiz-check", "✓");
+      check.setAttribute("role", "img");
+      check.setAttribute("aria-label", "asked");
+      label.append(check);
+    }
+    const chips = el("ul", "quiz-chips");
     QUIZ_CHOICES.forEach((letter, i) => {
-      const answer = el("li", "quiz-answer");
-      answer.append(
-        el("span", "quiz-letter", letter),
+      const chip = el("li", "quiz-chip");
+      chip.append(
+        el("span", "quiz-chip-letter", letter),
         el("span", undefined, quiz.choices[i] ?? ""),
       );
-      letters.append(answer);
+      chips.append(chip);
     });
-    body.append(el("p", "quiz-question", quiz.question), letters);
-    const action =
+    item.append(
+      cardHeader(grip, label, edit),
+      el("p", "quiz-question", quiz.question),
+      chips,
       current.quiz.kind === "open"
-        ? liveBlock(number)
-        : startButton(quiz.id, `Start question ${number}`, "primary quiz-start");
-    item.append(grip, mark, body, edit, action);
+        ? live
+        : startButton(quiz.id, `Start question ${number}`, "primary quiz-start"),
+    );
     return item;
   };
 
@@ -412,8 +439,8 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     if (editing?.id === null) rows.push(editorRow());
     // 出題中の問題が一覧から消えていても、状況と「Close now」の置き場は残す。
     if (open && !quizzes.some((item) => item.id === openId)) {
-      const orphan = el("li", "quiz-row quiz-row-expanded");
-      orphan.append(liveBlock(0));
+      const orphan = el("li", "quiz-card");
+      orphan.append(live);
       rows.unshift(orphan);
     }
     list.replaceChildren(...rows);
@@ -439,12 +466,13 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
 
   const renderProgress = (): void => {
     const { quiz } = current;
-    if (quiz.kind !== "open") {
-      progress.textContent = "";
-      return;
-    }
+    if (quiz.kind !== "open") return;
+    const remaining = Math.max(0, quiz.closesAt - Date.now());
     const seconds = countdownSeconds(quiz.closesAt, Date.now());
-    progress.textContent = `${quiz.answerCount} answered · ${seconds}s left`;
+    timeFill.style.width = `${Math.min(1, remaining / QUIZ_DURATION_MS) * 100}%`;
+    timeBar.setAttribute("aria-valuenow", String(seconds));
+    timeLeft.textContent = `${seconds}s left`;
+    answered.textContent = String(quiz.answerCount);
   };
 
   function applyControls(): void {
