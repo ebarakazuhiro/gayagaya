@@ -1,5 +1,6 @@
 import {
   QUIZ_DURATION_MS,
+  quizChoicesFor,
   type HostMessage,
   type QuizChoice,
   type ServerEvent,
@@ -97,7 +98,12 @@ export class QuizController {
     if (!this.deps.isConnected()) return { ok: false, message: this.deps.texts.quizNotConnected };
 
     const id = this.deps.newId();
-    const sent = this.deps.send({ type: "quiz-open", quizId: id, durationMs: QUIZ_DURATION_MS });
+    const sent = this.deps.send({
+      type: "quiz-open",
+      quizId: id,
+      durationMs: QUIZ_DURATION_MS,
+      choiceCount: parsed.input.choices.length,
+    });
     if (!sent) return { ok: false, message: this.deps.texts.quizSendFailed };
 
     this.clearTimer();
@@ -121,6 +127,8 @@ export class QuizController {
   handleAnswer(event: QuizAnswerEvent): void {
     const open = this.open;
     if (!open || open.id !== event.quizId) return;
+    // サーバーも落とすが、選択肢の数を知らない古いサーバーは落とさないので、ここでも数の外を数えない。
+    if (!quizChoicesFor(open.input.choices.length).includes(event.choice)) return;
     const answers = recordAnswer(
       open.answers,
       {
