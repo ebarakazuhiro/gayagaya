@@ -607,15 +607,20 @@ a {
   color: var(--text-muted);
   font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-sm);
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 0.16s var(--ease),
     color 0.16s var(--ease),
-    border-color 0.16s var(--ease);
+    border-color 0.16s var(--ease),
+    transform 0.12s var(--ease),
+    box-shadow 0.12s var(--ease);
 }
 
 .chip:active {
+  transform: translate(var(--press), var(--press)) scale(var(--press-scale));
+  box-shadow: none;
   background: var(--surface-3);
 }
 
@@ -646,7 +651,9 @@ a {
 .chip[data-color].is-selected {
   border-color: var(--chip-color);
   background: color-mix(in srgb, var(--chip-color) 16%, var(--surface-2));
-  box-shadow: inset 0 0 0 1px var(--chip-color);
+  box-shadow:
+    inset 0 0 0 1px var(--chip-color),
+    var(--shadow-sm);
   color: var(--text);
 }
 
@@ -783,7 +790,17 @@ a {
   margin-top: 0;
 }
 
+/* 輪はボタン自身の box-shadow で描くと、昼の見た目の影 (--shadow-sm) を上書きして消すので、重ねた疑似要素に描く。 */
 .submit-button.is-nudged {
+  position: relative;
+}
+
+.submit-button.is-nudged::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--border-w));
+  border-radius: inherit;
+  pointer-events: none;
   animation: nudge-ring 1.6s var(--ease) infinite;
 }
 
@@ -819,7 +836,7 @@ a {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .submit-button.is-nudged {
+  .submit-button.is-nudged::after {
     animation: none;
   }
 }
