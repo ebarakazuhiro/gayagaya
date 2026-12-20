@@ -34,7 +34,7 @@ The server only relays messages. Comments are kept on the host's Mac, and the se
   Local development on `localhost` is not limited by network.
 - **Tip amounts.** A comment can carry an amount (100 to 10,000) shown in color. Amounts are shown with 💰 and are not money; nothing is charged.
 - **Effects.** Short comments are drawn bigger. The same text repeated by several people turns into a wall of 弾幕.
-  Busy moments trigger FEVER, with a glowing screen edge. Reactions have their own effects when many pile up.
+  Busy moments trigger FEVER. Reactions have their own effects when many pile up.
 - **Sound.** Big moments (large tips, a wall of 弾幕, FEVER, a total-amount milestone, and each step of a quiz) also play a short sound, only on the host's Mac: recorded sounds for large tips, FEVER, milestones and the quiz ranking, synthesized ones for the rest. Turn it off with **Sound** in the control window.
 - **Quiz.** The host can run a question with two to four choices from the desktop app. The question and choices appear on the host's screen,
   the audience taps one of the lettered buttons (A up to D, one per choice) on their phones (10 seconds, one answer each), and the screen shows the correct answer, how many picked each choice,

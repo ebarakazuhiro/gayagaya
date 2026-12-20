@@ -3,8 +3,7 @@ import { pickLocale, type Locale } from "@gayagaya/shared";
 // 発表者の画面 (オーバーレイ) に出す文言。日本語は英語と同じキーを全部持つ (足りないと tsc が落ちる)。
 // 参加者が書いたコメントと名前、問題文は訳さない。
 const en = {
-  feverShout: "FEVER!!",
-  feverBadge: "FEVER",
+  feverShout: "FEVER",
   onFireShout: "ON FIRE!",
   superchatTotalShout: (amount: string): string => `${amount} total!`,
 
@@ -21,8 +20,7 @@ const en = {
 export type OverlayTexts = typeof en;
 
 const ja: OverlayTexts = {
-  feverShout: "フィーバー!!",
-  feverBadge: "フィーバー",
+  feverShout: "フィーバー",
   onFireShout: "燃えてる！",
   superchatTotalShout: (amount) => `累計 ${amount} 突破！`,
 
