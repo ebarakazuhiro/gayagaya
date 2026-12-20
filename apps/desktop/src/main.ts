@@ -3,6 +3,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from "ele
 import { buildAppMenuTemplate } from "./main/appMenu";
 import { buildExportPayload, exportFileName, writeExport } from "./main/exportRoom";
 import { RoomController } from "./main/roomController";
+import { createQuizListStore } from "./main/quizListStore";
 import { createRoomStore } from "./main/roomStore";
 import { resolveServerUrl } from "./main/serverUrl";
 import { createControlWindow, createOverlayWindow } from "./main/windows";
@@ -23,6 +24,7 @@ const controller = new RoomController({
   server: resolveServerUrl({ packaged: app.isPackaged, configured: GAYAGAYA_SERVER_URL }),
   roomsDir: path.join(app.getPath("userData"), "rooms"),
   store: createRoomStore(path.join(app.getPath("userData"), "room.json")),
+  quizStore: createQuizListStore(path.join(app.getPath("userData"), "quizzes.json")),
   emitControl: (event) => sendTo(controlWindow, "gayagaya:control", event),
   emitOverlay: (event) => sendTo(overlayWindow, "gayagaya:overlay", event),
 });
@@ -78,7 +80,14 @@ ipcMain.handle("gayagaya:copyJoinUrl", () => {
   const url = controller.joinUrl();
   if (url) clipboard.writeText(url);
 });
-ipcMain.handle("gayagaya:startQuiz", (_event, input: unknown) => controller.startQuiz(input));
+ipcMain.handle("gayagaya:saveQuiz", (_event, input: unknown) => controller.saveQuiz(input));
+ipcMain.handle("gayagaya:deleteQuiz", (_event, id: unknown) => controller.deleteQuiz(String(id)));
+ipcMain.handle("gayagaya:moveQuiz", (_event, id: unknown, toIndex: unknown) =>
+  controller.moveQuiz(String(id), toIndex),
+);
+ipcMain.handle("gayagaya:startPreparedQuiz", (_event, id: unknown) =>
+  controller.startPreparedQuiz(String(id)),
+);
 ipcMain.handle("gayagaya:closeQuizNow", () => controller.closeQuizNow());
 ipcMain.handle("gayagaya:showFinalResults", () => controller.showFinalResults());
 ipcMain.handle("gayagaya:hideQuiz", () => controller.hideQuiz());
