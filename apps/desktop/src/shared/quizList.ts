@@ -27,17 +27,27 @@ export const moveQuiz = (
   return [...rest.slice(0, to), moved, ...rest.slice(to)];
 };
 
-/** 次に出す問題。一覧の順で、まだ出していない最初のもの。 */
 export const nextUpQuiz = (
   list: readonly PreparedQuiz[],
   askedIds: readonly string[],
 ): PreparedQuiz | undefined => list.find((item) => !askedIds.includes(item.id));
 
-/** 最後に出した問題の、一覧での位置 (出題中なら、いま出している問題)。無ければ -1。 */
-export const lastAskedIndex = (
-  list: readonly PreparedQuiz[],
+/**
+ * 出題中の問題の ID。出した記録は一覧に残る ID だけなので、出題中の問題を消されると、最後の ID が前の問題に戻る。
+ * それを「いま出している問題」と取り違えないよう、最後の ID が変わっても、前の最後が一覧から消えただけなら覚えた ID を保つ。
+ */
+export const trackOpenId = (
+  openId: string | undefined,
+  prevAskedIds: readonly string[],
   askedIds: readonly string[],
-): number => list.findIndex((item) => item.id === askedIds.at(-1));
+  list: readonly PreparedQuiz[],
+): string | undefined => {
+  const last = askedIds.at(-1);
+  const prevLast = prevAskedIds.at(-1);
+  if (openId === undefined) return last;
+  if (last === prevLast) return openId;
+  return prevLast === undefined || list.some((item) => item.id === prevLast) ? last : openId;
+};
 
 /** `overId` の行の前 (`after` が false) か後ろに `dragId` を落としたときの、動かしたあとの位置。 */
 export const dropIndex = (

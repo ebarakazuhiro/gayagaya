@@ -1,6 +1,6 @@
 import { QUIZ_CHOICES, QUIZ_CHOICE_MAX_CHARS, QUIZ_QUESTION_MAX_CHARS } from "@gayagaya/shared";
 import { parseQuizInput } from "../shared/quizInput";
-import { dropIndex, lastAskedIndex, nextUpQuiz } from "../shared/quizList";
+import { dropIndex, nextUpQuiz, trackOpenId } from "../shared/quizList";
 import type {
   PreparedQuiz,
   QuizStartResult,
@@ -10,6 +10,9 @@ import type {
 } from "../shared/types";
 import { button, el } from "./dom";
 import { countdownSeconds, quizControls } from "./quizControls";
+
+/** 行の取っ手から始めたドラッグだけを受けるための印。ほかのドラッグ (ファイルや文字列) は受けない。 */
+const DRAG_TYPE = "application/x-gayagaya-quiz";
 
 /** 残り時間の表示を更新する間隔 (ミリ秒)。秒の切り替わりを見逃さない細かさ。 */
 const COUNTDOWN_TICK_MS = 250;
@@ -71,16 +74,16 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     quizzes: [],
     askedIds: [],
   };
-  /** 編集中の問題。`id` が null なら新しい問題。 */
   let editing: { id: string | null } | null = null;
   let starting = false;
   let dragId: string | undefined;
   /** キーボードで動かした行の ID。作り直した一覧で、この行の取っ手にフォーカスを戻す。 */
   let focusGripId: string | undefined;
   let startButtons: HTMLButtonElement[] = [];
-  let rendered: { quizzes: unknown; askedIds: unknown; open: boolean } | undefined;
+  let rendered: { quizzes: unknown; askedIds: readonly string[]; open: boolean } | undefined;
+  let openId: string | undefined;
 
-  // 編集欄。1 つの要素を使い回し、開くたびに中身を入れ替える。
+  // 編集欄は 1 つの要素を使い回す。コメントが届いて一覧を作り直しても、入力が消えないように。
   const question = textInput("Question", QUIZ_QUESTION_MAX_CHARS, "Question");
   const choiceInputs = QUIZ_CHOICES.map((letter) =>
     textInput(`Choice ${letter}`, QUIZ_CHOICE_MAX_CHARS, `Choice ${letter}`),
@@ -168,7 +171,6 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     renderBody();
   }
 
-  // 一覧の上の欄。出題中・次の問題・全部出した、のどれかを出す。
   const status = el("div", "quiz-status");
   const progress = el("p", "quiz-progress");
   const closeNow = button("Close now", () => void api.closeNow().catch(onFailure));
@@ -202,7 +204,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   const statusBlock = (): HTMLElement => {
     const { quizzes, askedIds, quiz } = current;
     if (quiz.kind === "open") {
-      const number = lastAskedIndex(quizzes, askedIds) + 1;
+      const number = quizzes.findIndex((item) => item.id === openId) + 1;
       const live = el("div", "quiz-live");
       live.append(
         el(
@@ -274,7 +276,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       dragId = quiz.id;
       if (event.dataTransfer) {
         event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", quiz.id);
+        event.dataTransfer.setData(DRAG_TYPE, quiz.id);
         event.dataTransfer.setDragImage(item, 0, 0);
       }
       item.classList.add("dragging");
@@ -287,8 +289,9 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     grip.addEventListener("keydown", (event) => {
       if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
       event.preventDefault();
-      const target = index + (event.key === "ArrowUp" ? -1 : 1);
-      if (target < 0 || target >= current.quizzes.length) return;
+      const from = current.quizzes.findIndex((other) => other.id === quiz.id);
+      const target = from + (event.key === "ArrowUp" ? -1 : 1);
+      if (from < 0 || target < 0 || target >= current.quizzes.length) return;
       focusGripId = quiz.id;
       moveTo(quiz.id, target);
     });
@@ -297,14 +300,16 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       const box = item.getBoundingClientRect();
       return event.clientY > box.top + box.height / 2;
     };
+    const fromGrip = (event: DragEvent): boolean =>
+      dragId !== undefined && event.dataTransfer?.types.includes(DRAG_TYPE) === true;
     item.addEventListener("dragover", (event) => {
-      if (dragId === undefined) return;
+      if (!fromGrip(event)) return;
       event.preventDefault();
       clearDropMarks();
       item.classList.add(inLowerHalf(event) ? "drop-after" : "drop-before");
     });
     item.addEventListener("drop", (event) => {
-      if (dragId === undefined) return;
+      if (!fromGrip(event) || dragId === undefined) return;
       event.preventDefault();
       const dropped = dragId;
       const to = dropIndex(current.quizzes, dropped, quiz.id, inLowerHalf(event));
@@ -317,16 +322,11 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     mark.setAttribute("aria-label", asked ? `Question ${number}, asked` : `Question ${number}`);
     const text = el("span", "quiz-text", quiz.question);
     text.title = quiz.question;
+    const edit = iconButton("✎", `Edit question ${number}`, () => openEditor(quiz.id));
+    edit.disabled = editing !== null;
     const start = startButton(quiz.id, "Start", "quiz-start");
     start.setAttribute("aria-label", `Start question ${number}`);
-    item.append(
-      grip,
-      mark,
-      text,
-      el("span", "quiz-meta", `${quiz.choices.length} choices`),
-      iconButton("✎", `Edit question ${number}`, () => openEditor(quiz.id)),
-      start,
-    );
+    item.append(grip, mark, text, edit, start);
     return item;
   };
 
@@ -365,7 +365,14 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   /** 状態欄と一覧の行を作り直す。編集欄の入力は保つ (作り直しで外れるフォーカスと選択も戻す)。 */
   function renderBody(): void {
     const { quizzes, askedIds, quiz } = current;
+    openId =
+      quiz.kind === "open"
+        ? trackOpenId(openId, rendered?.askedIds ?? [], askedIds, quizzes)
+        : undefined;
     rendered = { quizzes, askedIds, open: quiz.kind === "open" };
+    // 作り直しで取っ手が外れると dragend が届かないので、ここで終わらせる。
+    dragId = undefined;
+    clearDropMarks();
     if (editing?.id && !quizzes.some((item) => item.id === editing?.id)) editing = null;
     const active = document.activeElement;
     const keep =

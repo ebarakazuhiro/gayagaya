@@ -242,7 +242,6 @@ export class RoomController {
     clearTimeout(this.expiryTimer);
   }
 
-  /** ルームを離れたとき。出題・成績・「出した」を捨てる。用意した問題は残す。 */
   private resetQuiz(): void {
     this.quiz.reset();
     this.quizzes.clearAsked();

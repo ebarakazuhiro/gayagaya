@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  dropIndex,
-  lastAskedIndex,
-  moveQuiz,
-  nextUpQuiz,
-  removeQuiz,
-  upsertQuiz,
-} from "./quizList";
+import { dropIndex, moveQuiz, nextUpQuiz, removeQuiz, trackOpenId, upsertQuiz } from "./quizList";
 import type { PreparedQuiz } from "./types";
 
 const quiz = (id: string, question = `問題 ${id}`): PreparedQuiz => ({
@@ -88,15 +81,19 @@ describe("用意した問題の一覧", () => {
     });
   });
 
-  describe("lastAskedIndex", () => {
-    it("最後に出した問題の、一覧での位置。いま出している問題を指す", () => {
-      expect(lastAskedIndex(abc, ["a", "c"])).toBe(2);
-      expect(lastAskedIndex(abc, ["c", "a"])).toBe(0);
+  describe("trackOpenId", () => {
+    it("出題中の問題を、新しく出した最後の ID で覚える", () => {
+      expect(trackOpenId(undefined, [], ["a"], abc)).toBe("a");
+      expect(trackOpenId("a", ["a"], ["a", "c"], abc)).toBe("c");
     });
 
-    it("何も出していない、または一覧に無いときは -1", () => {
-      expect(lastAskedIndex(abc, [])).toBe(-1);
-      expect(lastAskedIndex(abc, ["zzz"])).toBe(-1);
+    it("同じ問題をもう一度出しても、その問題のまま", () => {
+      expect(trackOpenId("c", ["a", "c"], ["a", "c"], abc)).toBe("c");
+    });
+
+    it("出題中の問題を消されて最後の ID が前の問題に戻っても、覚えた ID を変えない", () => {
+      const withoutC = abc.filter((q) => q.id !== "c");
+      expect(trackOpenId("c", ["a", "c"], ["a"], withoutC)).toBe("c");
     });
   });
 
