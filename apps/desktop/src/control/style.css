@@ -570,8 +570,8 @@ input:disabled {
 
 /*
  * クイズ欄。ルーム欄と同じカードで、用意した問題の一覧と、行の場で開く編集欄を縦に並べる。
- * 閉じた行は、取っ手・番号 (出したら ✓ も)・問題文 (1 行に切る)・編集。次の番の行 (選んだ行、出題中の行) だけ開いて、
- * 問題文全部・選択肢・出題ボタンを出す。正解はどちらの行にも出さない (画面共有に映るため)。編集欄だけが見せる。
+ * 閉じた行は、取っ手・番号 (出したら ✓ も)・問題文 (1 行に切る)・編集。次の番の行 (選んだ行、出題中の行) だけカードに開いて、
+ * 問題文全部・選択肢・出題ボタン (出題中は残り時間と回答数) を出す。正解はどちらの行にも出さない (画面共有に映るため)。編集欄だけが見せる。
  */
 .quiz {
   display: flex;
@@ -594,41 +594,6 @@ input:disabled {
   font-weight: 700;
 }
 
-.quiz-live {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  align-self: stretch;
-  width: 100%;
-  box-sizing: border-box;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
-}
-
-.quiz-live-title {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: 700;
-}
-
-.quiz-live > button {
-  min-height: 48px;
-}
-
-.quiz-progress {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.quiz-progress:empty {
-  display: none;
-}
-
 .quiz-list {
   margin: 0;
   padding: 0;
@@ -636,23 +601,27 @@ input:disabled {
   border-top: 1px solid var(--line);
 }
 
-.quiz-row {
+.quiz-list > li {
   position: relative;
+}
+
+/* 閉じた行。左右の余白は、開いた行 (カード) の枠と余白の分 (2px + 16px) に合わせ、取っ手と編集を縦に揃える。 */
+.quiz-row {
   display: grid;
   grid-template-columns: auto 2.75em minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) 0;
+  padding: var(--space-2) calc(var(--space-4) + 2px);
   border-bottom: 1px solid var(--line);
 }
 
-.quiz-row.dragging {
+.quiz-list > li.dragging {
   opacity: 0.4;
 }
 
 /* 落とす位置の目印。行の上か下の縁に、強調色の線を引く。 */
-.quiz-row.drop-before::before,
-.quiz-row.drop-after::after {
+.quiz-list > li.drop-before::before,
+.quiz-list > li.drop-after::after {
   content: "";
   position: absolute;
   left: 0;
@@ -661,67 +630,151 @@ input:disabled {
   background: var(--accent);
 }
 
-.quiz-row.drop-before::before {
+.quiz-list > li.drop-before::before {
   top: -1px;
 }
 
-.quiz-row.drop-after::after {
+.quiz-list > li.drop-after::after {
   bottom: -1px;
 }
 
-/* 列は閉じた行と同じ格子 (取っ手・番号・本文・編集)。横の余白は変えず、縦と地だけで開いたと分からせる。 */
-.quiz-row-expanded {
-  align-items: start;
-  padding-block: var(--space-3);
+/* 開いた行はカード 1 枚。取っ手・番号・編集、問題文、選択肢、出題ボタンか出題中の表示を縦に積む。 */
+.quiz-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-block: var(--space-2);
+  padding: var(--space-4);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-card);
   background: var(--surface-2);
 }
 
-/* 出題中の問題が一覧から消えたときの行。本文の列が無いので、行いっぱいに使う。 */
-.quiz-row-expanded > .quiz-live:only-child {
-  grid-column: 1 / -1;
-}
-
-/* Start と出題中の枠は本文の列だけだと狭く、文字が折り返すので、番号の列から右端まで使う。 */
-.quiz-row-expanded > .quiz-start,
-.quiz-row-expanded > .quiz-live {
-  grid-column: 2 / -1;
-  margin-inline-end: var(--space-2);
-}
-
-/* 本文の列。左右の余白は、閉じた行の問題文 (button.quiz-show) と同じにして、文字の左端を揃える。 */
-.quiz-body {
+.quiz-card-header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-  padding-inline: var(--space-2);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.quiz-card-label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.quiz-card-spacer {
+  flex: 1;
+}
+
+.quiz-card button.quiz-edit {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.quiz-card .quiz-check {
+  margin-inline-start: var(--space-1);
 }
 
 .quiz-question {
   margin: 0;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.quiz-answers {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.quiz-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--text-sm);
 }
 
-.quiz-answer {
+.quiz-chip {
   display: flex;
-  gap: var(--space-2);
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-3);
   overflow-wrap: anywhere;
 }
 
-.quiz-answer .quiz-letter {
+.quiz-chip-letter {
   flex: none;
-  width: 1.5em;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+button.quiz-start {
+  width: 100%;
+  min-height: 56px;
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+/* 出題中。カードの中に枠を重ねず、残り時間の行と回答数の行を並べる。 */
+.quiz-live {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quiz-live-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.quiz-time {
+  flex: 1;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.quiz-time-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 250ms linear;
+}
+
+.quiz-time-left {
+  min-width: 4.5em;
+  font-size: var(--text-md);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.quiz-answered {
+  flex: 1;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-answered-count {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.quiz-live-row button {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-time-fill {
+    transition: none;
+  }
 }
 
 .quiz-row-editing {
@@ -797,13 +850,6 @@ button.quiz-grip {
 
 button.quiz-edit {
   font-size: 20px;
-}
-
-button.quiz-start {
-  align-self: stretch;
-  width: 100%;
-  min-height: 56px;
-  font-size: var(--text-lg);
 }
 
 button.quiz-add {

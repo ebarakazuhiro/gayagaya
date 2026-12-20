@@ -52,8 +52,6 @@ const en = {
   cancel: "Cancel",
   editQuestion: "Edit question",
   closeNow: "Close now",
-  liveTitle: (number: number): string => `Question ${number} is open`,
-  liveTitleUnknown: "A question is open",
   reorderQuestion: (number: number): string =>
     `Reorder question ${number}. Alt plus arrow up or down moves it.`,
   gripTitle: "Drag, or press Alt+↑ / Alt+↓",
@@ -69,8 +67,11 @@ const en = {
   noQuestions: "No questions yet. Add the first one below.",
   allAsked: "All questions asked",
   endOfList: "End of the list. Tap a question to ask it again or skip back",
-  progress: (answered: number, seconds: number): string =>
-    `${answered} answered · ${seconds}s left`,
+  timeLeft: (seconds: number): string => `${seconds}s left`,
+  timeLeftLabel: "Time left",
+  /** 回答数の前後に付ける語。数字だけ強調して表示するため、文を 2 つに割ってある。 */
+  answeredAround: ["", " answered"] as readonly [string, string],
+  asked: "asked",
   disconnectedHint: "Quizzes can start once the room is connected.",
   quizInput: quizInputMessages.en,
 };
@@ -125,8 +126,6 @@ const ja: ControlTexts = {
   cancel: "キャンセル",
   editQuestion: "問題を編集",
   closeNow: "締め切る",
-  liveTitle: (number) => `問題 ${number} を出題中`,
-  liveTitleUnknown: "問題を出題中",
   reorderQuestion: (number) =>
     `問題 ${number} を並べ替え。Alt を押しながら上下の矢印で動かせます。`,
   gripTitle: "ドラッグ、または Alt+↑ / Alt+↓",
@@ -142,7 +141,10 @@ const ja: ControlTexts = {
   noQuestions: "問題はまだありません。下から最初の 1 問を追加してください。",
   allAsked: "全問を出しました",
   endOfList: "リストの最後です。問題を選ぶと、もう一度出したり戻ったりできます。",
-  progress: (answered, seconds) => `${answered} 人が回答 · 残り ${seconds} 秒`,
+  timeLeft: (seconds) => `残り ${seconds} 秒`,
+  timeLeftLabel: "残り時間",
+  answeredAround: ["", " 人が回答"],
+  asked: "出題済み",
   disconnectedHint: "ルームにつながると、クイズを始められます。",
   quizInput: quizInputMessages.ja,
 };
