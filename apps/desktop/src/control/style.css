@@ -598,6 +598,9 @@ input:disabled {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  align-self: stretch;
+  width: 100%;
+  box-sizing: border-box;
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--accent);
@@ -607,7 +610,12 @@ input:disabled {
 
 .quiz-live-title {
   margin: 0;
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.quiz-live > button {
+  min-height: 48px;
 }
 
 .quiz-progress {
@@ -661,25 +669,25 @@ input:disabled {
   bottom: -1px;
 }
 
+/* 列は閉じた行と同じ格子 (取っ手・番号・本文・編集)。横の余白は変えず、縦と地だけで開いたと分からせる。 */
 .quiz-row-expanded {
   align-items: start;
-  padding: var(--space-3) var(--space-2);
+  padding-block: var(--space-3);
   background: var(--surface-2);
 }
 
-.quiz-row-expanded > .quiz-body {
-  grid-column: 3;
-}
-
+/* 出題中の問題が一覧から消えたときの行。本文の列が無いので、行いっぱいに使う。 */
 .quiz-row-expanded > .quiz-live {
   grid-column: 1 / -1;
 }
 
+/* 本文の列。左右の余白は、閉じた行の問題文 (button.quiz-show) と同じにして、文字の左端を揃える。 */
 .quiz-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
+  padding-inline: var(--space-2);
 }
 
 .quiz-question {
@@ -715,8 +723,9 @@ input:disabled {
 }
 
 .quiz-num {
-  display: inline-flex;
-  align-items: baseline;
+  display: flex;
+  min-height: 36px;
+  align-items: center;
   justify-content: center;
   gap: 2px;
   color: var(--text-muted);
@@ -750,7 +759,9 @@ button.quiz-show:disabled {
   color: var(--text-muted);
 }
 
+/* 省略記号が効くよう block にする (inline の span には overflow が効かない)。 */
 .quiz-text {
+  display: block;
   min-width: 0;
   overflow: hidden;
   font-size: var(--text-sm);
@@ -782,8 +793,10 @@ button.quiz-edit {
 }
 
 button.quiz-start {
-  min-height: 44px;
+  align-self: stretch;
   width: 100%;
+  min-height: 56px;
+  font-size: var(--text-lg);
 }
 
 button.quiz-add {

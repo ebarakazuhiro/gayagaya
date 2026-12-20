@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { dropIndex, moveQuiz, removeQuiz, trackOpenId, turnQuiz, upsertQuiz } from "./quizList";
+import {
+  dropIndex,
+  moveQuiz,
+  removeQuiz,
+  trackOpenId,
+  turnEndNote,
+  turnQuiz,
+  upsertQuiz,
+} from "./quizList";
 import type { PreparedQuiz } from "./types";
 
 const quiz = (id: string, question = `問題 ${id}`): PreparedQuiz => ({
@@ -61,6 +69,26 @@ describe("用意した問題の一覧", () => {
     it("元の配列は変えない", () => {
       moveQuiz(abc, "a", 2);
       expect(ids(abc)).toEqual(["a", "b", "c"]);
+    });
+  });
+
+  describe("turnEndNote", () => {
+    it("全問出していたら、All questions asked", () => {
+      expect(turnEndNote(abc, ["a", "b", "c"])).toBe("All questions asked");
+      expect(turnEndNote(abc, ["c", "a", "b"])).toBe("All questions asked");
+    });
+
+    it("最後の行を出しても、前の行が残っていれば、全問出したとは言わない", () => {
+      expect(turnEndNote(abc, ["c"])).toBe(
+        "End of the list. Tap a question to ask it again or skip back",
+      );
+      expect(turnEndNote(abc, ["a", "c"])).toBe(
+        "End of the list. Tap a question to ask it again or skip back",
+      );
+    });
+
+    it("一覧にない ID は数えない", () => {
+      expect(turnEndNote(abc, ["a", "b", "zzz"])).not.toBe("All questions asked");
     });
   });
 

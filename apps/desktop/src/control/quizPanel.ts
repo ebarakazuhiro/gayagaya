@@ -1,6 +1,6 @@
 import { QUIZ_CHOICES, QUIZ_CHOICE_MAX_CHARS, QUIZ_QUESTION_MAX_CHARS } from "@gayagaya/shared";
 import { parseQuizInput } from "../shared/quizInput";
-import { dropIndex, trackOpenId, turnQuiz } from "../shared/quizList";
+import { dropIndex, trackOpenId, turnEndNote, turnQuiz } from "../shared/quizList";
 import type {
   PreparedQuiz,
   QuizStartResult,
@@ -422,7 +422,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       quizzes.length === 0
         ? "No questions yet. Add the first one below."
         : !open && expandedId === undefined
-          ? "All questions asked"
+          ? turnEndNote(quizzes, askedIds)
           : "";
     add.disabled = editing !== null;
     reorderHint.hidden = quizzes.length < 2;
