@@ -233,6 +233,19 @@ describe("RoomController", () => {
     const quizFrames = (socket: FakeSocket) =>
       socket.frames.map((frame) => JSON.parse(frame) as { type: string });
 
+    it("参加者の人数 (participants) を、出題中のオーバーレイの「まだ答えていない人」へ渡す", async () => {
+      const { socket, controller } = await start();
+      await deliver(socket, { type: "participants", count: 6 });
+      await startQuiz(controller);
+      expect(overlay.filter((e) => e.type === "quiz").at(-1)).toMatchObject({
+        view: { phase: "open", notAnswered: 6 },
+      });
+      await deliver(socket, { type: "participants", count: 8 });
+      expect(overlay.filter((e) => e.type === "quiz").at(-1)).toMatchObject({
+        view: { notAnswered: 8 },
+      });
+    });
+
     it("つながっていないあいだは出題を始められない", async () => {
       const controller = newController(roomStore());
       await controller.start();

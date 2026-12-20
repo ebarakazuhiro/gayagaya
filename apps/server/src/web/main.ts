@@ -8,6 +8,9 @@ import { clearSignInErrorFromUrl, signInErrorFromSearch } from "./signInError";
 import { locale, t } from "./texts";
 
 document.documentElement.lang = locale;
+// iOS の Safari は、タッチの処理が 1 つも無いページでは、押している間の :active を出さない。
+// ボタンを押した感じ (沈む・縮む) を出すためだけの、何もしない処理。
+document.addEventListener("touchstart", () => {}, { passive: true });
 
 const ROOM_PATH = /^\/r\/([^/]+)\/?$/;
 

@@ -22,6 +22,7 @@ import {
   participantMessageSchema,
   type CreateCommentInput,
   type ParticipantEvent,
+  QUIZ_MAX_ANSWERS_PER_QUIZ,
   quizChoicesFor,
   type QuizChoice,
   type CreateRoomRequest,
@@ -128,10 +129,14 @@ export class Room extends DurableObject<Env> {
 
   // 開いている出題。undefined は、この起動でまだストレージを読んでいない (休止から戻った直後)。
   private quiz: OpenQuiz | null | undefined;
-  // 今の出題で答えた人。休止で消えても、答えを受け付けた接続の attachment に残っているので、二度目は止められる。
+  // 今の出題で答えた人の、いまの選択肢。休止で消えても、答えを受け付けた接続の attachment に残っているので、同じ選択肢の重ね送りは止められる。
   private readonly quizAnswers = new Map<string, QuizChoice>();
+  // 今の出題で受け付けた答えの数 (選び直しを含む)。休止で忘れると、上限が 1 度緩むだけ。
+  private readonly quizAnswerCounts = new Map<string, number>();
   // 最後に受け付けた open の時刻。出題を閉じると記録は消えるので、メモリにも持つ。休止で忘れても、緩むのは 1 度の間隔だけ。
   private lastQuizOpenedAt = Number.NEGATIVE_INFINITY;
+  // ホストへ最後に知らせた参加者の数。同じ数を重ねて送らないためだけに持つ。休止で忘れても、1 度余分に送るだけ。
+  private lastNotifiedParticipantCount: number | undefined;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -294,6 +299,12 @@ export class Room extends DurableObject<Env> {
     if (identity.role === "host") {
       const snapshot: ServerEvent = { type: "snapshot", comments: this.queue.list() };
       server.send(JSON.stringify(snapshot));
+      const count = this.participantCount();
+      // 新しいホストにはいま知らせたので、あとの出入りで同じ数を重ねて送らない。
+      this.lastNotifiedParticipantCount = count;
+      server.send(JSON.stringify({ type: "participants", count } satisfies ServerEvent));
+    } else {
+      this.notifyParticipantCount();
     }
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -357,6 +368,7 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.kv.put(QUIZ_KEY, quiz);
     this.quiz = quiz;
     this.quizAnswers.clear();
+    this.quizAnswerCounts.clear();
     this.sendToParticipants(() => quizOpenEvent(quiz, openedAt, null));
   }
 
@@ -389,11 +401,14 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.kv.delete(QUIZ_KEY);
     this.quiz = null;
     this.quizAnswers.clear();
+    this.quizAnswerCounts.clear();
   }
 
   /**
    * 参加者の答えを受け付けてホストへ流す。受け付けなかったら false (理由は返さない)。
-   * 出題 ID が違う、締め切り後、答え済み、は黙って捨てる。判断はメモリの比較だけで、ストレージには触れない。
+   * 締め切りまでは選び直せて、最後の答えが残る。選び直すたびに、新しい経過時間をつけてホストへ流す。
+   * 今と同じ選択肢は何もせず true を返す: 正しいページの二度押しで、拒否の上限に近づけないため。
+   * 出題 ID が違う、締め切り後、選び直しの上限超え、は黙って捨てる。判断はメモリの比較だけで、ストレージには触れない。
    */
   private acceptQuizAnswer(
     ws: WebSocket,
@@ -403,8 +418,12 @@ export class Room extends DurableObject<Env> {
   ): boolean {
     const now = Date.now();
     const quiz = this.openQuiz(now);
-    if (!quiz || quiz.id !== quizId || this.answeredChoice(identity, quiz)) return false;
+    if (!quiz || quiz.id !== quizId) return false;
     if (!quizChoicesFor(quiz.choiceCount).includes(choice)) return false;
+    if (this.answeredChoice(identity, quiz) === choice) return true;
+    const count = this.quizAnswerCounts.get(identity.userId) ?? 0;
+    if (count >= QUIZ_MAX_ANSWERS_PER_QUIZ) return false;
+    this.quizAnswerCounts.set(identity.userId, count + 1);
     this.quizAnswers.set(identity.userId, choice);
     // 休止して Map を忘れても、この接続が「答え済み」を覚えている。
     ws.serializeAttachment({ ...identity, quizAnswer: { quizId, choice } });
@@ -486,6 +505,24 @@ export class Room extends DurableObject<Env> {
     } catch {
       // 相手が先に閉じていれば、閉じ直しは失敗する。それで構わない。
     }
+    this.notifyParticipantCount();
+  }
+
+  /**
+   * つながっている参加者の接続の数。閉じ始めた接続 (置き換えで閉じた古い接続、いま閉じた接続) は一覧に残りうるので、開いているものだけ数える。
+   * メモリの数え上げは休止で消えるので使わず、Runtime が復元する一覧から毎回数える。
+   */
+  private participantCount(): number {
+    return this.ctx.getWebSockets("participant").filter((ws) => ws.readyState === WebSocket.OPEN)
+      .length;
+  }
+
+  /** 数が変わったときだけ、ホストへ知らせる。 */
+  private notifyParticipantCount(): void {
+    const count = this.participantCount();
+    if (count === this.lastNotifiedParticipantCount) return;
+    this.lastNotifiedParticipantCount = count;
+    this.broadcast({ type: "participants", count });
   }
 
   /** 期限。接続を閉じ、預かっているものを含めて全部消す。 */

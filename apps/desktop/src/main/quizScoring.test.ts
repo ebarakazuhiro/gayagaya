@@ -33,9 +33,30 @@ const play = (...rounds: readonly (readonly [QuizChoice, readonly QuizAnswer[]])
   );
 
 describe("答えの集め方", () => {
-  it("同じ人の 2 回目は無視し、最初の答えを残す", () => {
+  it("同じ人が選び直したら、最後の答えと、その時間に置き換える", () => {
     const collected = collect(answer("a", "A", 1000), answer("a", "B", 2000));
-    expect(collected.get("a")?.choice).toBe("A");
+    expect(collected.get("a")).toMatchObject({ choice: "B", elapsedMs: 2000 });
+    expect(collected.size).toBe(1);
+  });
+
+  it("同じ選択肢が重ねて届いても、最初に選んだ時間を残す (時間が遅い方へずれない)", () => {
+    const collected = collect(answer("a", "A", 1000), answer("a", "A", 5000));
+    expect(collected.get("a")?.elapsedMs).toBe(1000);
+  });
+
+  it("選び直しが制限時間を過ぎていたら無視し、その前の答えを残す", () => {
+    const collected = collect(answer("a", "A", 1000), answer("a", "B", DURATION_MS + 1));
+    expect(collected.get("a")).toMatchObject({ choice: "A", elapsedMs: 1000 });
+  });
+
+  it("選び直しても、集まりの中の並び順は変わらない (人ごとの番号が動かない)", () => {
+    const collected = collect(
+      answer("a", "A", 1),
+      answer("b", "A", 2),
+      answer("a", "B", 3),
+      answer("c", "A", 4),
+    );
+    expect([...collected.keys()]).toEqual(["a", "b", "c"]);
   });
 
   it("制限時間を過ぎた答えは無視する (ちょうどの時刻は通す)", () => {
@@ -51,7 +72,7 @@ describe("答えの集め方", () => {
 });
 
 describe("1 問の採点", () => {
-  it("選択肢ごとの人数を数え、正解者を速い順に並べる", () => {
+  it("正解者を速い順に並べる", () => {
     const outcome = play([
       "B",
       [
@@ -61,13 +82,29 @@ describe("1 問の採点", () => {
         answer("also-wrong", "A", 200),
       ],
     ]);
-    expect(outcome.counts).toEqual({ A: 2, B: 2, C: 0, D: 0 });
     expect(outcome.correctAnswers.map((a) => a.userId)).toEqual(["fast", "slow"]);
+  });
+
+  it("選び直した人は、最後の答えで採点し、順位も最後に選んだ時間で決める", () => {
+    const outcome = play([
+      "B",
+      [
+        answer("changer", "A", 500),
+        answer("early", "B", 3000),
+        answer("changer", "B", 8000),
+        answer("lostIt", "B", 1000),
+        answer("lostIt", "C", 2000),
+      ],
+    ]);
+    expect(outcome.correctAnswers.map((a) => [a.userId, a.elapsedMs])).toEqual([
+      ["early", 3000],
+      ["changer", 8000],
+    ]);
+    expect(outcome.board.get("changer")?.totalMs).toBe(8000);
   });
 
   it("誰も答えなければ、正解者もいない", () => {
     const outcome = play(["A", []]);
-    expect(outcome.counts).toEqual({ A: 0, B: 0, C: 0, D: 0 });
     expect(outcome.correctAnswers).toEqual([]);
     expect(outcome.results).toEqual([]);
   });

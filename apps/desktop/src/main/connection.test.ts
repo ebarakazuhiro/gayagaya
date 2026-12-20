@@ -65,6 +65,17 @@ describe("parseServerEvent", () => {
     }
   });
 
+  it("participants を読める。人数が整数でない・負のものは null", () => {
+    expect(parseServerEvent(JSON.stringify({ type: "participants", count: 3 }))).toEqual({
+      type: "participants",
+      count: 3,
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(parseServerEvent(JSON.stringify({ type: "participants", count: -1 }))).toBeNull();
+    expect(parseServerEvent(JSON.stringify({ type: "participants", count: 1.5 }))).toBeNull();
+    vi.restoreAllMocks();
+  });
+
   it("JSON でないもの、形の違うもの、旧設計のイベントは null にして記録する", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     expect(parseServerEvent("not json")).toBeNull();
