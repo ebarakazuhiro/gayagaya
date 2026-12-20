@@ -157,12 +157,22 @@ jobs:
           export ASC_KEY_P8="$RUNNER_TEMP/AuthKey.p8"
           (umask 077; printf '%s' "$KEY_P8_BASE64" | base64 --decode > "$ASC_KEY_P8")
           unset KEY_P8_BASE64
-          # forge.config.mts signs and notarizes when CODESIGN_IDENTITY and ASC_* are set; Forge staples the app before zipping it.
+          # forge.config.mts signs and notarizes when CODESIGN_IDENTITY and ASC_* are set; Forge staples the app before putting it in the dmg.
           for arch in arm64 x64; do
             pnpm --filter @gayagaya/desktop run make --arch="$arch"
           done
           mkdir dist
-          cp apps/desktop/out/make/zip/darwin/arm64/*.zip apps/desktop/out/make/zip/darwin/x64/*.zip dist/
+          cp apps/desktop/out/make/dmg/arm64/*.dmg apps/desktop/out/make/dmg/x64/*.dmg dist/
+          # Forge signs and notarizes only the app. The dmg gets its own signature, notarization and ticket,
+          # so Gatekeeper accepts the download itself, also when it is opened offline.
+          for dmg in dist/*.dmg; do
+            codesign --sign "$CODESIGN_IDENTITY" --timestamp "$dmg"
+            xcrun notarytool submit "$dmg" --key "$ASC_KEY_P8" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m \
+              > "$RUNNER_TEMP/notary.txt" 2>&1 || { cat "$RUNNER_TEMP/notary.txt" >&2; exit 1; }
+            grep -q 'status: Accepted' "$RUNNER_TEMP/notary.txt" \
+              || { cat "$RUNNER_TEMP/notary.txt" >&2; echo "$dmg was not accepted by notarization" >&2; exit 1; }
+            xcrun stapler staple "$dmg"
+          done
           ls -l dist
       - name: Verify signatures
         env:
@@ -171,11 +181,18 @@ jobs:
           set -eu
           version="$(jq -r .version apps/desktop/package.json)"
           for arch in arm64 x64; do
-            zip="dist/gayagaya-darwin-$arch-$version.zip"
-            [ -f "$zip" ] || { echo "$zip was not built" >&2; exit 1; }
+            dmg="dist/gayagaya-darwin-$arch-$version.dmg"
+            [ -f "$dmg" ] || { echo "$dmg was not built" >&2; exit 1; }
+            codesign --verify --strict --verbose=2 "$dmg"
+            xcrun stapler validate "$dmg"
+            spctl --assess --type open --context context:primary-signature --verbose=4 "$dmg" > "$RUNNER_TEMP/spctl-dmg-$arch.txt" 2>&1 || true
+            grep -q 'source=Notarized Developer ID' "$RUNNER_TEMP/spctl-dmg-$arch.txt" \
+              || { echo "$arch: Gatekeeper does not accept the dmg as notarized Developer ID" >&2; exit 1; }
             check="$RUNNER_TEMP/verify-$arch"
             rm -rf "$check"; mkdir -p "$check"
-            ditto -x -k "$zip" "$check"
+            hdiutil attach -nobrowse -readonly -mountpoint "$check" "$dmg" > /dev/null
+            [ "$(readlink "$check/Applications")" = /Applications ] \
+              || { echo "$arch: the dmg has no link to /Applications" >&2; exit 1; }
             app="$check/gayagaya.app"
             codesign --verify --deep --strict --verbose=2 "$app"
             codesign -dv "$app" 2>&1 | grep -q 'flags=.*runtime' \
@@ -189,13 +206,13 @@ jobs:
             # The server URL is compiled in; a wrong or missing one would ship an app that cannot connect.
             grep -aqF -- "$SERVER_URL" "$app/Contents/Resources/app.asar" \
               || { echo "$arch: GAYAGAYA_SERVER_URL is not in the built app" >&2; exit 1; }
-            echo "$arch: signed, Hardened Runtime, stapled, Gatekeeper: notarized Developer ID"
+            echo "$arch: dmg and app signed, stapled, Gatekeeper: notarized Developer ID; app has Hardened Runtime"
           done
       - name: Checksums
         id: sums
         run: |
           cd dist
-          for f in gayagaya-darwin-*.zip; do shasum -a 256 "$f" > "$f.sha256"; done
+          for f in gayagaya-darwin-*.dmg; do shasum -a 256 "$f" > "$f.sha256"; done
           # publish checks the draft against these, not against the draft's own .sha256 files.
           { echo "sums<<EOF"; cat ./*.sha256; echo EOF; } >> "$GITHUB_OUTPUT"
       - name: Create draft release
@@ -205,7 +222,7 @@ jobs:
         run: |
           set -eu
           # The tag does not exist yet; GitHub creates it at --target when the draft is published.
-          gh release create "$TAG" dist/*.zip dist/*.zip.sha256 --draft --target "$GITHUB_SHA" --generate-notes
+          gh release create "$TAG" dist/*.dmg dist/*.dmg.sha256 --draft --target "$GITHUB_SHA" --generate-notes
       - name: Remove signing keychain and keys
         if: always()
         run: |
@@ -235,7 +252,7 @@ jobs:
           printf '%s\n' "$SUMS" > "$expected"
           cd dist
           shasum -a 256 -c "$expected"
-          [ "$(printf '%s\n' *.zip | sort)" = "$(awk '{print $2}' "$expected" | sort)" ] \
+          [ "$(printf '%s\n' *.dmg | sort)" = "$(awk '{print $2}' "$expected" | sort)" ] \
             || { echo "the draft's files differ from the ones build made" >&2; exit 1; }
       - name: Tag must not exist yet
         env:
@@ -251,7 +268,7 @@ jobs:
           fi
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: dist/*.zip
+          subject-path: dist/*.dmg
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

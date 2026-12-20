@@ -197,7 +197,7 @@ importers:
       '@electron-forge/cli':
         specifier: ^8.0.1
         version: 8.0.1(supports-color@10.2.2)
-      '@electron-forge/maker-zip':
+      '@electron-forge/maker-base':
         specifier: ^8.0.1
         version: 8.0.1(supports-color@10.2.2)
       '@electron-forge/plugin-fuses':
@@ -376,10 +376,6 @@ packages:
 
   '@electron-forge/maker-base@8.0.1':
     resolution: {integrity: sha512-DNuGxgICA8RisFlq1zfu1jUAPGsB/8DDM0pJd/iWlpMYtgDvJS4jc/QZVfnMDQopWIVlFaiYwsLzPApqkA9j1g==}
-    engines: {node: '>= 22.13.0'}
-
-  '@electron-forge/maker-zip@8.0.1':
-    resolution: {integrity: sha512-EyMyAMFRZTPKbe6K1HEAgnpAMC7OvR8tQ2iG/5Vd++iG2AVdFJ9usChfW72n172jk9CTfFc7L88IF8lXMYYvIQ==}
     engines: {node: '>= 22.13.0'}
 
   '@electron-forge/multi-logger@8.0.1':
@@ -1668,10 +1664,6 @@ packages:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
-  cross-zip@4.1.0:
-    resolution: {integrity: sha512-1Qt5TToubejErMrV9qc5LFdBncl39W7MMx2jEE9qtMFkeOwIRhV9zF9OgeC4YSaIuE97Q9rgesYalVuz7QxNWg==}
-    engines: {node: '>=14.14'}
-
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
     engines: {node: '>=6.0'}
@@ -2789,15 +2781,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@electron-forge/maker-zip@8.0.1(supports-color@10.2.2)':
-    dependencies:
-      '@electron-forge/core-utils': 8.0.1(supports-color@10.2.2)
-      '@electron-forge/maker-base': 8.0.1(supports-color@10.2.2)
-      '@electron-forge/shared-types': 8.0.1(supports-color@10.2.2)
-      cross-zip: 4.1.0
-    transitivePeerDependencies:
-      - supports-color
-
   '@electron-forge/multi-logger@8.0.1(supports-color@10.2.2)':
     dependencies:
       debug: 4.4.3(supports-color@10.2.2)
@@ -3690,8 +3673,6 @@ snapshots:
       path-key: 3.1.1
       shebang-command: 2.0.0
       which: 2.0.2
-
-  cross-zip@4.1.0: {}
 
   debug@4.4.3(supports-color@10.2.2):
     dependencies:

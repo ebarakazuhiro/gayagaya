@@ -108,7 +108,7 @@ Then build the app against it, from the repository root:
 GAYAGAYA_SERVER_URL=https://gayagaya.<subdomain>.workers.dev pnpm --filter @gayagaya/desktop run make
 ```
 
-The zip lands in `apps/desktop/out/make/zip/darwin/arm64/`.
+The dmg lands in `apps/desktop/out/make/dmg/arm64/`.
 A packaged app only accepts an `https://` server URL, because the host key would otherwise travel unencrypted.
 Without `GAYAGAYA_SERVER_URL`, a packaged app shows an error and can't create rooms.
 
@@ -157,7 +157,7 @@ Capacity: the free plan's daily quota is the limit to watch. 100 people posting 
 
 ## Releasing
 
-A release is built, signed, notarized and published by GitHub Actions (`.github/workflows/release.yml`), as two zips (Apple silicon and Intel) with checksums.
+A release is built, signed, notarized and published by GitHub Actions (`.github/workflows/release.yml`), as two dmgs (Apple silicon and Intel) with checksums.
 
 1. Once per repository: run `scripts/setup-release-env.sh`. It creates the `signing` and `release` environments, deployable from `main` only. Then set the secrets and the variable it prints: the Developer ID certificate and App Store Connect API key (secrets of `signing`), and `GAYAGAYA_SERVER_URL` (a repository variable, since it ends up in the app).
 2. Raise `version` in `apps/desktop/package.json` and push to `main`. A tag `v<version>` that already has a release, draft or tag is skipped. Any push that changes that file starts a release while its version has no tag yet, so the first one releases the current version.

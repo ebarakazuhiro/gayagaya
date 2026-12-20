@@ -675,7 +675,9 @@ Google ログイン必須のルーム (5.4) で決まったこと:
 24. アプリは Developer ID で署名し、公証して、GitHub Releases で配る。`apps/desktop/package.json` の `version` を上げて main に入れると `release.yml` が動き、承認 (`release` environment) のあとに公開される。署名と公証は常に行い、署名なしで出す道は作らない
     - 無料の方針 (2.5) の例外。Apple Developer Program は有料だが、署名のないアプリは Gatekeeper に止められ、配れない
     - Electron Forge の `packagerConfig.osxSign` / `osxNotarize` を使う (環境変数があるときだけ有効。無ければ署名なしでビルドできる。自分でビルドするときは `pnpm --filter @gayagaya/desktop run make`)。署名は fuses を書き換えた後に走る。`continueOnError` は false にする (既定の true は、署名に失敗しても署名なしのアプリを出す)
-    - arm64 と x64 を別の zip にする。universal (1 つの zip) は、`make --arch=universal` が「arm64 と x64 の Mach-O の数が違う」で止まったので採らなかった
+    - arm64 と x64 を別の dmg にする。universal (1 つのファイル) は、`make --arch=universal` が「arm64 と x64 の Mach-O の数が違う」で止まったので採らなかった
+    - 配る形は dmg (アプリと /Applications へのリンク)。zip は Downloads に展開したアプリをそのまま起動されやすい。dmg は macOS の `hdiutil` で作り、dmg 自体も署名・公証・staple する (Forge が署名・公証するのはアプリだけ)
+    - 採らなかった案: pkg (Developer ID Installer の証明書がもう 1 枚要り、システムに手を入れないアプリには利点が無い)、`@electron-forge/maker-dmg` (ネイティブのビルドが要る依存が入り、署名の鍵を持つジョブでインストールスクリプトが走る)
     - 採らなかった案: 署名と公証を自前のシェルスクリプトで行う (Forge が同じことをするので、二重になる)
     - 接続先 (`GAYAGAYA_SERVER_URL`) は、secret ではなく repository variable に置く。アプリに埋め込まれて公開されるため。空や https でない値はビルドの前に断る
 
