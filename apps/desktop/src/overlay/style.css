@@ -359,9 +359,10 @@ body {
 .quiz-choice {
   position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 1.2vw;
-  min-height: 9vh;
+  /* 下の半分は、答えた人 (観客) が立つ場所。 */
+  min-height: 20vh;
   padding: 1.4vh 1.4vw;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 12px;
@@ -393,14 +394,53 @@ body {
   font-size: min(44px, 4.6vh);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  transition: transform 0.15s ease-out;
 }
 
-/* 選んだ人数の棒。選択肢の下に敷き、文字の読みやすさを保つ。 */
-.quiz-bar {
+.quiz-choice-count.is-bump {
+  transform: scale(1.25);
+}
+
+/* 答えた人。層ごと窓の上に重ね、札の座標で動かす。マウスは取らない。 */
+.quiz-crowd {
   position: absolute;
   inset: 0;
-  background: rgba(255, 255, 255, 0.22);
-  transform-origin: left;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.quiz-figure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  transition: opacity 0.4s;
+}
+
+.quiz-figure svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-choice-count,
+  .quiz-figure {
+    transition: none;
+  }
+}
+
+.quiz-figure-arms {
+  opacity: 0;
+}
+
+.quiz-figure.is-cheer .quiz-figure-arms {
+  opacity: 1;
+}
+
+.quiz-figure.is-dim {
+  opacity: 0.45;
 }
 
 .quiz-choice.is-correct {
@@ -412,10 +452,6 @@ body {
 
 .quiz-choice.is-correct .quiz-choice-text {
   font-weight: 700;
-}
-
-.quiz-choice.is-correct .quiz-bar {
-  background: rgba(74, 222, 128, 0.45);
 }
 
 .quiz-choice.is-wrong {

@@ -229,7 +229,6 @@ export class QuizController {
         question: open.input.question,
         choices: open.input.choices,
         correct,
-        counts: outcome.counts,
         crowd: crowdOf(open.answers),
         winners: outcome.correctAnswers.slice(0, MAX_WINNER_NAMES).map((answer) => answer.name),
         moreWinners: Math.max(0, outcome.correctAnswers.length - MAX_WINNER_NAMES),

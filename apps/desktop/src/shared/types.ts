@@ -90,7 +90,7 @@ export type QuizView = Readonly<
       question: string;
       choices: readonly string[];
       correct: QuizChoice;
-      counts: Readonly<Record<QuizChoice, number>>;
+      /** 選択肢ごとの人数は、ここから数える。 */
       crowd: readonly QuizCrowdMember[];
       /** 正解した人の名前。答えが速い順で、表示する数に切ってある。 */
       winners: readonly string[];

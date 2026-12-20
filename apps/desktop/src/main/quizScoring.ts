@@ -1,4 +1,4 @@
-import { MAX_QUIZ_RESULTS, QUIZ_CHOICES, type QuizChoice } from "@gayagaya/shared";
+import { MAX_QUIZ_RESULTS, type QuizChoice } from "@gayagaya/shared";
 
 /** 参加者の 1 回の答え。`elapsedMs` はサーバーの時計で測った、出題から受信までの時間。 */
 export type QuizAnswer = Readonly<{
@@ -55,8 +55,6 @@ export const rankScoreboard = (board: Scoreboard): readonly RankedStanding[] => 
 
 export type QuizOutcome = Readonly<{
   board: Scoreboard;
-  /** 選択肢ごとに選んだ人数。 */
-  counts: Readonly<Record<QuizChoice, number>>;
   /** 正解者。答えが速い順 (同じ時間なら届いた順)。 */
   correctAnswers: readonly QuizAnswer[];
   /** サーバーへ渡す結果。`correctAnswers` と同じ順で、順位はこの問題を終えた時点の通算の順位。上限を超えた遅い人は載せない。 */
@@ -69,12 +67,6 @@ export const scoreQuiz = (
   answers: ReadonlyMap<string, QuizAnswer>,
   correct: QuizChoice,
 ): QuizOutcome => {
-  const counts = Object.fromEntries(QUIZ_CHOICES.map((choice) => [choice, 0])) as Record<
-    QuizChoice,
-    number
-  >;
-  for (const { choice } of answers.values()) counts[choice] += 1;
-
   const correctAnswers = [...answers.values()]
     .filter((answer) => answer.choice === correct)
     .sort((a, b) => a.elapsedMs - b.elapsedMs);
@@ -99,5 +91,5 @@ export const scoreQuiz = (
     rank: ranks.get(userId) ?? 0,
     streak: next.get(userId)?.streak ?? 0,
   }));
-  return { board: next, counts, correctAnswers, results };
+  return { board: next, correctAnswers, results };
 };

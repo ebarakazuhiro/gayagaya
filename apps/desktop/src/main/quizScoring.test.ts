@@ -72,7 +72,7 @@ describe("答えの集め方", () => {
 });
 
 describe("1 問の採点", () => {
-  it("選択肢ごとの人数を数え、正解者を速い順に並べる", () => {
+  it("正解者を速い順に並べる", () => {
     const outcome = play([
       "B",
       [
@@ -82,7 +82,6 @@ describe("1 問の採点", () => {
         answer("also-wrong", "A", 200),
       ],
     ]);
-    expect(outcome.counts).toEqual({ A: 2, B: 2, C: 0, D: 0 });
     expect(outcome.correctAnswers.map((a) => a.userId)).toEqual(["fast", "slow"]);
   });
 
@@ -97,7 +96,6 @@ describe("1 問の採点", () => {
         answer("lostIt", "C", 2000),
       ],
     ]);
-    expect(outcome.counts).toEqual({ A: 0, B: 2, C: 1, D: 0 });
     expect(outcome.correctAnswers.map((a) => [a.userId, a.elapsedMs])).toEqual([
       ["early", 3000],
       ["changer", 8000],
@@ -107,7 +105,6 @@ describe("1 問の採点", () => {
 
   it("誰も答えなければ、正解者もいない", () => {
     const outcome = play(["A", []]);
-    expect(outcome.counts).toEqual({ A: 0, B: 0, C: 0, D: 0 });
     expect(outcome.correctAnswers).toEqual([]);
     expect(outcome.results).toEqual([]);
   });

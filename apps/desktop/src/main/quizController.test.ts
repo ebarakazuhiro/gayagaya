@@ -249,7 +249,6 @@ describe("締め切りと発表", () => {
       question: "What is 1+1?",
       choices: ["1", "2", "3", "4"],
       correct: "B",
-      counts: { A: 1, B: 2, C: 0, D: 0 },
       crowd: [
         { key: 0, choice: "B" },
         { key: 1, choice: "B" },
@@ -281,7 +280,10 @@ describe("締め切りと発表", () => {
     playRound(START, [answer("a", "B")]);
     quiz.closeNow();
     quiz.handleAnswer(answer("late", "B"));
-    expect(lastView()).toMatchObject({ phase: "revealed", counts: { B: 1 } });
+    expect(lastView()).toMatchObject({
+      phase: "revealed",
+      crowd: [{ key: 0, choice: "B" }],
+    });
   });
 
   it("正解者の名前は 10 人まで出し、残りは人数で示す", () => {
