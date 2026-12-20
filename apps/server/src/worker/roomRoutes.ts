@@ -91,7 +91,7 @@ export const createRoom = async (request: Request, env: Env): Promise<Response> 
   const parsed = await parseJsonBody(request, createRoomRequestSchema, {});
   if (!parsed.ok) return parsed.response;
   if (parsed.value.access === "google" && googleCredentials(env) === null) {
-    return errorResponse(400, GOOGLE_UNAVAILABLE_MESSAGE);
+    return errorResponse(400, GOOGLE_UNAVAILABLE_MESSAGE, "google-unavailable");
   }
   const options = parsed.value;
   const ipKey = await clientIpKey(request, env.SESSION_SECRET);

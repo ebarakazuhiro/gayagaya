@@ -8,6 +8,7 @@ import {
   QUIZ_REVEAL_MS,
   QuizController,
 } from "./quizController";
+import { mainDictionaries } from "./texts";
 
 const START: QuizStartInput = {
   question: "What is 1+1?",
@@ -34,6 +35,7 @@ beforeEach(() => {
   sendOk = true;
   ids = 0;
   quiz = new QuizController({
+    texts: mainDictionaries.en,
     isConnected: () => connected,
     send: (message) => {
       if (sendOk) sent.push(message);

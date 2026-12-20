@@ -2,12 +2,11 @@ import { parseQuizInput } from "../shared/quizInput";
 import { moveQuiz, removeQuiz, upsertQuiz } from "../shared/quizList";
 import type { ControlEvent, PreparedQuiz, QuizStartResult } from "../shared/types";
 import type { QuizListStore } from "./quizListStore";
+import type { MainTexts } from "./texts";
 import { UserFacingError } from "./userFacingError";
 
-const LOAD_FAILED_MESSAGE = "Couldn't read the saved quiz list.";
-const UNKNOWN_QUIZ_MESSAGE = "That question no longer exists.";
-
 export type PreparedQuizzesDeps = Readonly<{
+  texts: MainTexts;
   store: QuizListStore;
   emitControl: (event: ControlEvent) => void;
   newId: () => string;
@@ -32,7 +31,8 @@ export class PreparedQuizzes {
       this.failure = null;
     } catch (error) {
       console.error(error);
-      this.failure = error instanceof UserFacingError ? error.message : LOAD_FAILED_MESSAGE;
+      this.failure =
+        error instanceof UserFacingError ? error.message : this.deps.texts.quizListLoadFailed;
     }
     this.emit();
   }
@@ -53,11 +53,11 @@ export class PreparedQuizzes {
   save(raw: unknown): Promise<QuizStartResult> {
     return this.enqueue(async () => {
       if (this.failure !== null) return { ok: false, message: this.failure };
-      const parsed = parseQuizInput(raw);
+      const parsed = parseQuizInput(raw, this.deps.texts.quizInput);
       if (!parsed.ok) return parsed;
       const rawId = (raw as { id?: unknown }).id;
       if (rawId !== undefined && (typeof rawId !== "string" || !this.find(rawId))) {
-        return { ok: false, message: UNKNOWN_QUIZ_MESSAGE };
+        return { ok: false, message: this.deps.texts.quizGone };
       }
       const quiz: PreparedQuiz = { id: rawId ?? this.deps.newId(), ...parsed.input };
       await this.commit(upsertQuiz(this.list, quiz));

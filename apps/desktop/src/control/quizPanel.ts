@@ -1,5 +1,6 @@
 import { QUIZ_CHOICES, QUIZ_CHOICE_MAX_CHARS, QUIZ_QUESTION_MAX_CHARS } from "@gayagaya/shared";
 import { parseQuizInput } from "../shared/quizInput";
+import { quizInputMessages } from "../shared/quizInputTexts";
 import { dropIndex, trackOpenId, turnEndNote, turnQuiz } from "../shared/quizList";
 import type {
   PreparedQuiz,
@@ -112,11 +113,14 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   const save = button(
     "Save",
     () => {
-      const parsed = parseQuizInput({
-        question: question.value,
-        choices: choiceInputs.map((input) => input.value),
-        correct: radios.find((radio) => radio.checked)?.value,
-      });
+      const parsed = parseQuizInput(
+        {
+          question: question.value,
+          choices: choiceInputs.map((input) => input.value),
+          correct: radios.find((radio) => radio.checked)?.value,
+        },
+        quizInputMessages.en,
+      );
       if (!parsed.ok) {
         editorError.textContent = parsed.message;
         return;

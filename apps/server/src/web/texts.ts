@@ -1,5 +1,4 @@
 import {
-  ROOM_CREATIONS_PER_IP,
   ROOM_CREATION_WINDOW_HOURS,
   pickLocale,
   type ApiErrorCode,
@@ -21,7 +20,6 @@ const en = {
   /** サーバーが返す `code` ごとの文。サーバーは閲覧者の言語を知らないので、文はここで選ぶ。 */
   apiErrors: {
     "room-not-found": `This room doesn't exist. Rooms disappear ${ROOM_CREATION_WINDOW_HOURS} hours after they're created.`,
-    "room-creation-limited": `You can create up to ${ROOM_CREATIONS_PER_IP} rooms per ${ROOM_CREATION_WINDOW_HOURS} hours.`,
     "user-rate-limited": "Too fast. Wait a second.",
     "post-ip-limited": "Too many posts from this network. Wait a few seconds.",
     "join-ip-limited": "Too many people joined from this network. Wait a minute.",
@@ -30,7 +28,8 @@ const en = {
     "not-joined": "Join the room first.",
     "invalid-request": "Check what you entered, then try again.",
     "service-busy": "Today's limit has been reached. Try again tomorrow.",
-  } satisfies Record<ApiErrorCode, string>,
+    // 参加ページが見ない code (ルームの作成、Google の設定) は持たない。無ければ汎用文になる。
+  } as Partial<Record<ApiErrorCode, string>>,
   commentLength: (max: number): string => `Use 1–${max} characters.`,
   commentChars: "That comment has characters that can't be used.",
 
@@ -129,7 +128,6 @@ const ja: Texts = {
     "コメントは送る前に端末の中で暗号化しますが、このページでは暗号化できません。安全な (HTTPS の) 接続で開き直してください。",
   apiErrors: {
     "room-not-found": `このルームはありません。ルームは作成から ${ROOM_CREATION_WINDOW_HOURS} 時間で消えます。`,
-    "room-creation-limited": `ルームは ${ROOM_CREATION_WINDOW_HOURS} 時間に ${ROOM_CREATIONS_PER_IP} つまで作れます。`,
     "user-rate-limited": "速すぎます。1 秒待ってください。",
     "post-ip-limited": "このネットワークからの投稿が多すぎます。数秒待ってください。",
     "join-ip-limited": "このネットワークから参加した人が多すぎます。1 分ほど待ってください。",

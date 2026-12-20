@@ -59,7 +59,7 @@ const readJson = async (response: Response): Promise<unknown> => {
 /** サーバーが返した `code` に当たる文を、この端末の言語で返す。コードが無い・知らないものなら汎用文を返す。 */
 const errorMessageFrom = async (response: Response): Promise<string> => {
   const data = parseBoundary(apiErrorResponseSchema, await readJson(response));
-  return data && isApiErrorCode(data.code) ? t.apiErrors[data.code] : t.genericError;
+  return (isApiErrorCode(data?.code) ? t.apiErrors[data.code] : undefined) ?? t.genericError;
 };
 
 const roomUrl = (roomId: string, suffix = ""): string =>
