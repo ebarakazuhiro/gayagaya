@@ -5,21 +5,7 @@ import {
   type QuizChoice,
 } from "@gayagaya/shared";
 import { appendAll, element, prefersReducedMotion } from "./dom";
-import {
-  QUIZ_CORRECT_TEXT,
-  QUIZ_DISMISS_LABEL,
-  QUIZ_OFFLINE_TEXT,
-  QUIZ_PICK_HINT,
-  QUIZ_TIMES_UP_TEXT,
-  QUIZ_TITLE,
-  QUIZ_WAITING_TEXT,
-  quizAnswerLabel,
-  quizAnswerWasText,
-  quizPickedText,
-  quizRankText,
-  quizSecondsText,
-  quizStreakText,
-} from "./texts";
+import { t } from "./texts";
 import {
   initialQuizUi,
   reduceQuizUi,
@@ -117,36 +103,36 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
     const buttons = QUIZ_CHOICES.map((letter) => {
       const button = element("button", "quiz-answer", letter);
       button.type = "button";
-      button.setAttribute("aria-label", quizAnswerLabel(letter));
+      button.setAttribute("aria-label", t.quizAnswerLabel(letter));
       button.addEventListener("click", () => {
         if (sendAnswer(state.quizId, letter)) dispatch({ type: "answered", choice: letter });
       });
       grid.appendChild(button);
       return button;
     });
-    const status = element("p", "quiz-status", QUIZ_PICK_HINT);
+    const status = element("p", "quiz-status", t.quizPickHint);
     live = { ...live, buttons, status };
     return [timerRow(), grid, status];
   };
 
   const answered = (state: Extract<QuizUi, { kind: "answered" }>): HTMLElement[] => {
-    const status = element("p", "quiz-status", QUIZ_WAITING_TEXT);
+    const status = element("p", "quiz-status", t.quizWaiting);
     live = { ...live, status };
-    return [element("p", "quiz-picked", quizPickedText(state.choice)), timerRow(), status];
+    return [element("p", "quiz-picked", t.quizPicked(state.choice)), timerRow(), status];
   };
 
   const result = (state: Extract<QuizUi, { kind: "result" }>): HTMLElement[] => {
-    const dismiss = element("button", "quiz-dismiss", QUIZ_DISMISS_LABEL);
+    const dismiss = element("button", "quiz-dismiss", t.quizDismiss);
     dismiss.type = "button";
     if (!state.you) {
-      return [element("p", "quiz-answer-was", quizAnswerWasText(state.correct)), dismiss];
+      return [element("p", "quiz-answer-was", t.quizAnswerWas(state.correct)), dismiss];
     }
     const lines = [
-      element("p", "quiz-correct", QUIZ_CORRECT_TEXT),
-      element("p", "quiz-rank", quizRankText(state.you.rank)),
+      element("p", "quiz-correct", t.quizCorrect),
+      element("p", "quiz-rank", t.quizRank(state.you.rank)),
     ];
     if (state.you.streak >= 2)
-      lines.push(element("p", "quiz-streak", quizStreakText(state.you.streak)));
+      lines.push(element("p", "quiz-streak", t.quizStreak(state.you.streak)));
     return [...lines, dismiss];
   };
 
@@ -170,7 +156,7 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
             : ui.kind === "answered"
               ? answered(ui)
               : result(ui);
-        const title = ui.kind === "result" ? [] : [element("h2", "quiz-title", QUIZ_TITLE)];
+        const title = ui.kind === "result" ? [] : [element("h2", "quiz-title", t.quizTitle)];
         root.replaceChildren(...title, ...body);
         if (ui.kind === "result" && ui.you && !wasResult) burstConfetti(root);
       }
@@ -183,7 +169,7 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
     const now = Date.now();
     const seconds = remainingSeconds(ui.deadlineAt, now);
     const timesUp = seconds === 0;
-    if (live.countdown) live.countdown.textContent = quizSecondsText(seconds);
+    if (live.countdown) live.countdown.textContent = t.quizSeconds(seconds);
     if (live.fill) {
       const ratio = Math.min(1, Math.max(0, (ui.deadlineAt - now) / QUIZ_DURATION_MS));
       live.fill.style.transform = `scaleX(${ratio})`;
@@ -191,10 +177,10 @@ export const createQuizPanel = ({ sendAnswer }: Deps): QuizPanel => {
     for (const button of live.buttons) button.disabled = !connected || timesUp;
     if (ui.kind === "choosing" && live.status) {
       live.status.textContent = !connected
-        ? QUIZ_OFFLINE_TEXT
+        ? t.quizOffline
         : timesUp
-          ? QUIZ_TIMES_UP_TEXT
-          : QUIZ_PICK_HINT;
+          ? t.quizTimesUp
+          : t.quizPickHint;
     }
   }
 
