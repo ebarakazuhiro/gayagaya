@@ -23,7 +23,10 @@ const commentMeta = (comment: Comment): HTMLElement => {
   );
   if (comment.superchatAmount !== null) {
     const amount = el("span", "superchat", formatAmount(comment.superchatAmount));
-    amount.style.color = superchatColor(comment.superchatAmount) ?? "";
+    amount.style.setProperty(
+      "--amount-color",
+      superchatColor(comment.superchatAmount) ?? "transparent",
+    );
     meta.append(amount);
   }
   return meta;
