@@ -980,6 +980,11 @@ a {
   gap: var(--space-3);
 }
 
+/* 3 択のとき、1 つ余る最後のボタンは 2 列ぶんの幅にする。 */
+.quiz-answer:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .quiz-answer {
   min-height: 72px;
   border: 2px solid var(--line-strong);
