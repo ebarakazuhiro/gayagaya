@@ -1,8 +1,6 @@
 import type { QuizState, RoomState } from "../shared/types";
 
 export type QuizControls = Readonly<{
-  /** ルームが生きているあいだだけ、パネルを出す。 */
-  visible: boolean;
   canStart: boolean;
   canClose: boolean;
   canShowFinal: boolean;
@@ -13,28 +11,20 @@ export type QuizControls = Readonly<{
 
 const DISCONNECTED_HINT = "Quizzes can start once the room is connected.";
 
-/** ルームとクイズの状態から、ボタンの使える・使えないを決める。 */
+/**
+ * ルームとクイズの状態から、ボタンの使える・使えないを決める。
+ * 問題の用意 (追加・直す・消す・並べ替え) はルームが無くてもできるので、ここでは扱わない。
+ */
 export const quizControls = (room: RoomState | null, quiz: QuizState): QuizControls => {
   const live =
     room?.kind === "connecting" || room?.kind === "connected" || room?.kind === "disconnected";
-  if (!live) {
-    return {
-      visible: false,
-      canStart: false,
-      canClose: false,
-      canShowFinal: false,
-      canHide: false,
-      hint: null,
-    };
-  }
-  const connected = room.kind === "connected";
+  const connected = room?.kind === "connected";
   const open = quiz.kind === "open";
   return {
-    visible: true,
     canStart: connected && !open,
-    canClose: open,
-    canShowFinal: !open,
-    canHide: quiz.kind === "revealed" || quiz.kind === "ranking",
+    canClose: live && open,
+    canShowFinal: live && !open,
+    canHide: live && (quiz.kind === "revealed" || quiz.kind === "ranking"),
     hint: connected ? null : DISCONNECTED_HINT,
   };
 };

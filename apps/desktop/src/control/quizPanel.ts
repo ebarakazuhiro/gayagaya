@@ -415,7 +415,6 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   }
 
   function render(): void {
-    panel.hidden = !quizControls(current.room, current.quiz).visible;
     notice.textContent = current.notice ?? "";
     const open = current.quiz.kind === "open";
     if (
