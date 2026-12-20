@@ -661,7 +661,11 @@ input:disabled {
   }
 }
 
-/* クイズ欄。ルーム欄と同じカードで、問題と 4 つの選択肢を縦に並べる。選択肢の左のラジオが正解の選択。 */
+/*
+ * クイズ欄。ルーム欄と同じカードで、用意した問題の一覧と、行の場で開く編集欄を縦に並べる。
+ * 閉じた行は、取っ手・番号 (出したら ✓ も)・問題文 (1 行に切る)・編集。次の番の行 (選んだ行、出題中の行) だけカードに開いて、
+ * 問題文全部・選択肢・出題ボタン (出題中は残り時間と回答数) を出す。正解はどちらの行にも出さない (画面共有に映るため)。編集欄だけが見せる。
+ */
 .quiz {
   display: flex;
   flex-direction: column;
@@ -673,7 +677,8 @@ input:disabled {
   box-shadow: var(--shadow-card);
 }
 
-.quiz[hidden] {
+.quiz[hidden],
+.quiz [hidden] {
   display: none;
 }
 
@@ -681,6 +686,299 @@ input:disabled {
   margin: 0;
   font-size: var(--text-md);
   font-weight: 700;
+}
+
+.quiz-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.quiz-list > li {
+  position: relative;
+}
+
+/* 閉じた行。左右の余白は、開いた行 (カード) の枠と余白の分 (2px + 16px) に合わせ、取っ手と編集を縦に揃える。 */
+.quiz-row {
+  display: grid;
+  grid-template-columns: auto 2.75em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) calc(var(--space-4) + 2px);
+  border-bottom: 1px solid var(--line);
+}
+
+.quiz-list > li.dragging {
+  opacity: 0.4;
+}
+
+/* 落とす位置の目印。行の上か下の縁に、強調色の線を引く。 */
+.quiz-list > li.drop-before::before,
+.quiz-list > li.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+}
+
+.quiz-list > li.drop-before::before {
+  top: -1px;
+}
+
+.quiz-list > li.drop-after::after {
+  bottom: -1px;
+}
+
+/* 開いた行はカード 1 枚。取っ手・番号・編集、問題文、選択肢、出題ボタンか出題中の表示を縦に積む。 */
+.quiz-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-block: var(--space-2);
+  padding: var(--space-4);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+}
+
+.quiz-card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.quiz-card-label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.quiz-card-spacer {
+  flex: 1;
+}
+
+.quiz-card button.quiz-edit {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.quiz-card .quiz-check {
+  margin-inline-start: var(--space-1);
+}
+
+.quiz-question {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.quiz-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quiz-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-3);
+  overflow-wrap: anywhere;
+}
+
+.quiz-chip-letter {
+  flex: none;
+  color: var(--accent);
+  font-weight: 800;
+}
+
+button.quiz-start {
+  width: 100%;
+  min-height: 56px;
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+/* 出題中。カードの中に枠を重ねず、残り時間の行と回答数の行を並べる。 */
+.quiz-live {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quiz-live-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.quiz-time {
+  flex: 1;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.quiz-time-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 250ms linear;
+}
+
+.quiz-time-left {
+  min-width: 4.5em;
+  font-size: var(--text-md);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.quiz-answered {
+  flex: 1;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.quiz-answered-count {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.quiz-live-row button {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quiz-time-fill {
+    transition: none;
+  }
+}
+
+.quiz-row-editing {
+  display: block;
+  padding: var(--space-3) 0;
+}
+
+.quiz-num {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.quiz-check {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+/* 閉じた行の本体。行そのものが押せる。 */
+button.quiz-show {
+  display: block;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+button.quiz-show:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+button.quiz-show:disabled {
+  color: var(--text-muted);
+}
+
+/* 省略記号が効くよう block にする (inline の span には overflow が効かない)。 */
+.quiz-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 行の中の小さなボタン。押すまでは枠も地も付けない。 */
+button.quiz-icon {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+button.quiz-icon:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+button.quiz-grip {
+  cursor: grab;
+}
+
+button.quiz-edit {
+  font-size: 20px;
+}
+
+button.quiz-add {
+  align-self: flex-start;
+}
+
+.quiz-reorder-hint {
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+}
+
+.quiz-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.quiz-editor-actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.quiz-editor-actions .danger {
+  margin-right: auto;
+}
+
+button.quiz-save {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+button.quiz-save:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, white);
 }
 
 .quiz-choices {
@@ -714,17 +1012,6 @@ input[type="radio"] {
   accent-color: var(--accent);
 }
 
-.quiz-progress {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.quiz-progress:empty {
-  display: none;
-}
-
 .quiz-error {
   margin: 0;
   color: var(--danger);
@@ -732,6 +1019,7 @@ input[type="radio"] {
 }
 
 .quiz-error:empty,
+.quiz .note:empty,
 .quiz .note[hidden] {
   display: none;
 }

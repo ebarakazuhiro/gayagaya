@@ -102,7 +102,10 @@ switches.append(
 
 const quizPanel = createQuizPanel(
   {
-    start: (input) => window.gayagaya.startQuiz(input),
+    save: (input) => window.gayagaya.saveQuiz(input),
+    remove: (id) => window.gayagaya.deleteQuiz(id),
+    move: (id, toIndex) => window.gayagaya.moveQuiz(id, toIndex),
+    start: (id) => window.gayagaya.startPreparedQuiz(id),
     closeNow: () => window.gayagaya.closeQuizNow(),
     showFinalResults: () => window.gayagaya.showFinalResults(),
     hide: () => window.gayagaya.hideQuiz(),
@@ -133,7 +136,13 @@ const render = (): void => {
       renderRoomPanel(state.room, actions, googleSignIn ? createForm : null),
     );
   }
-  quizPanel.update(state.room, state.quiz, state.quizNotice);
+  quizPanel.update({
+    room: state.room,
+    quiz: state.quiz,
+    notice: state.quizNotice,
+    quizzes: state.quizzes,
+    askedIds: state.askedIds,
+  });
   lists.render(state.comments, userTotals(state.comments));
 };
 
