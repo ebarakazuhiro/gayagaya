@@ -1,6 +1,7 @@
 import { env, evictDurableObject, runInDurableObject } from "cloudflare:test";
 import {
   QUIZ_DURATION_MS,
+  QUIZ_MAX_ANSWERS_PER_QUIZ,
   QUIZ_OPEN_MIN_INTERVAL_MS,
   participantEventSchema,
   type ParticipantEvent,
@@ -101,10 +102,12 @@ describe("参加者が受け取る出題", () => {
     expect(eventsOf(reloaded.received)[0]).toMatchObject({ type: "quiz-open", answered: "C" });
     expect(eventsOf(newcomer.received)[0]).toMatchObject({ type: "quiz-open", answered: null });
 
-    // 再読み込みしても、もう一度は答えられない。
-    reloaded.ws.send(answer("D"));
+    // 再読み込みしても、答え済みの選択肢は重ならない。選び直しは通る。
+    reloaded.ws.send(answer("C"));
     await settle();
     expect(host.events).toHaveLength(2);
+    reloaded.ws.send(answer("D"));
+    await host.waitForCount(3);
     host.ws.close();
     reloaded.ws.close();
     newcomer.ws.close();
@@ -261,7 +264,93 @@ describe("参加者の答え", () => {
     }
   });
 
-  it("同じ人の 2 回目、別の出題 ID、締め切り後の答えは、ホストに届かず、接続も閉じない", async () => {
+  it("答えを変えると、最新の答えが経過時間つきでホストへ届く。つなぎ直した人には最新の答えが返る", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { room, host } = await setup();
+      const session = await joinRoom(room.roomId);
+      const guest = await connectParticipantWs(session);
+      host.ws.send(open());
+      await vi.waitFor(() => expect(guest.received).toHaveLength(1));
+
+      guest.ws.send(answer("A"));
+      await host.waitForCount(2);
+      vi.setSystemTime(Date.now() + 3000);
+      guest.ws.send(answer("C"));
+      await host.waitForCount(3);
+
+      const [first, changed] = host.events.slice(1);
+      expect(first).toMatchObject({ type: "quiz-answer", choice: "A" });
+      expect(changed).toMatchObject({
+        type: "quiz-answer",
+        quizId: QUIZ_ID,
+        choice: "C",
+        user: { id: session.me.user.id },
+      });
+      const firstMs = first?.type === "quiz-answer" ? first.elapsedMs : -1;
+      const changedMs = changed?.type === "quiz-answer" ? changed.elapsedMs : -1;
+      expect(changedMs - firstMs).toBeGreaterThanOrEqual(3000);
+
+      const reconnected = await connectParticipantWs(session);
+      await vi.waitFor(() => expect(reconnected.received).toHaveLength(1));
+      expect(eventsOf(reconnected.received)[0]).toMatchObject({ type: "quiz-open", answered: "C" });
+      host.ws.close();
+      guest.ws.close();
+      reconnected.ws.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("今と同じ選択肢をもう一度送っても、ホストには届かず、拒否として数えられず、接続も閉じない", async () => {
+    const { room, host } = await setup();
+    const guest = await connectParticipantWs(await joinRoom(room.roomId));
+    host.ws.send(open());
+    await vi.waitFor(() => expect(guest.received).toHaveLength(1));
+
+    guest.ws.send(answer("A"));
+    await host.waitForCount(2);
+    for (let i = 0; i < 40; i += 1) guest.ws.send(answer("A"));
+    // 拒否として数えていれば、上の連投で閉じられている。
+    await settle();
+    expect(host.events).toHaveLength(2);
+    expect(guest.closeCode()).toBeUndefined();
+    host.ws.close();
+    guest.ws.close();
+  });
+
+  it("選び直しを何度しても (上限の内なら) 全部ホストに届き、接続は閉じない", async () => {
+    const { room, host } = await setup();
+    const guest = await connectParticipantWs(await joinRoom(room.roomId));
+    host.ws.send(open());
+    await vi.waitFor(() => expect(guest.received).toHaveLength(1));
+
+    const picks = Array.from({ length: 25 }, (_, i) => (i % 2 === 0 ? "A" : "B"));
+    for (const pick of picks) guest.ws.send(answer(pick));
+    await host.waitForCount(1 + picks.length);
+    expect(
+      host.events.slice(1).map((event) => event.type === "quiz-answer" && event.choice),
+    ).toEqual(picks);
+    expect(guest.closeCode()).toBeUndefined();
+    host.ws.close();
+    guest.ws.close();
+  });
+
+  it("1 つの出題で選び直せる回数には上限があり、超えた分は捨てられ、送り続ける接続は 1008 で閉じる", async () => {
+    const { room, host } = await setup();
+    const guest = await connectParticipantWs(await joinRoom(room.roomId));
+    host.ws.send(open());
+    await vi.waitFor(() => expect(guest.received).toHaveLength(1));
+
+    for (let i = 0; i < QUIZ_MAX_ANSWERS_PER_QUIZ + 40; i += 1) {
+      guest.ws.send(answer(i % 2 === 0 ? "A" : "B"));
+    }
+    await vi.waitFor(() => expect(guest.closeCode()).toBe(WS_POLICY_VIOLATION));
+    expect(host.events).toHaveLength(1 + QUIZ_MAX_ANSWERS_PER_QUIZ);
+    host.ws.close();
+  });
+
+  it("別の出題 ID と締め切り後の答えは、ホストに届かず、接続も閉じない", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const { room, host } = await setup();
@@ -272,10 +361,11 @@ describe("参加者の答え", () => {
 
       guest.ws.send(answer("A"));
       await host.waitForCount(2);
-      guest.ws.send(answer("B"));
       guest.ws.send(answer("A", "other-quiz-id"));
+      guest.ws.send(answer("B", "other-quiz-id"));
       vi.setSystemTime(Date.now() + QUIZ_DURATION_MS);
       late.ws.send(answer("A"));
+      guest.ws.send(answer("B"));
       await settle();
 
       expect(host.events).toHaveLength(2);
@@ -402,7 +492,7 @@ describe("締め切りの結果", () => {
 });
 
 describe("出題の状態は休止から戻っても残り、答えごとの書き込みはしない", () => {
-  it("休止 (evict) のあとも、答え済みの人は二度目を受け付けられず、未回答の人は答えられる", async () => {
+  it("休止 (evict) のあとも、答え済みの人は同じ選択肢を重ねず、選び直しは受け付け、未回答の人も答えられる", async () => {
     const { room, host } = await setup();
     const answeredSession = await joinRoom(room.roomId);
     const freshSession = await joinRoom(room.roomId);
@@ -415,19 +505,21 @@ describe("出題の状態は休止から戻っても残り、答えごとの書�
 
     await evictDurableObject(env.ROOM.getByName(room.roomId));
 
+    answered.ws.send(answer("A"));
     answered.ws.send(answer("B"));
-    fresh.ws.send(answer("D"));
     await host.waitForCount(3);
+    fresh.ws.send(answer("D"));
+    await host.waitForCount(4);
     await settle();
     expect(
       host.events.slice(1).map((event) => event.type === "quiz-answer" && event.choice),
-    ).toEqual(["A", "D"]);
+    ).toEqual(["A", "B", "D"]);
     host.ws.close();
     answered.ws.close();
     fresh.ws.close();
   });
 
-  it("休止のあとにつなぎ直しても、古い接続が残っていれば答え済みを引き継ぎ、答え直せない", async () => {
+  it("休止のあとにつなぎ直しても、古い接続が残っていれば答え済みを引き継ぎ、同じ選択肢は重ならず、選び直しは通る", async () => {
     const { room, host } = await setup();
     const session = await joinRoom(room.roomId);
     const first = await connectParticipantWs(session);
@@ -441,9 +533,11 @@ describe("出題の状態は休止から戻っても残り、答えごとの書�
     await vi.waitFor(() => expect(reconnected.received).toHaveLength(1));
     expect(eventsOf(reconnected.received)[0]).toMatchObject({ type: "quiz-open", answered: "C" });
 
-    reconnected.ws.send(answer("D"));
+    reconnected.ws.send(answer("C"));
     await settle();
     expect(host.events).toHaveLength(2);
+    reconnected.ws.send(answer("D"));
+    await host.waitForCount(3);
     host.ws.close();
     reconnected.ws.close();
   });

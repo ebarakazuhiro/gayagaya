@@ -106,7 +106,7 @@ const en = {
 
   quizTitle: "Quiz time",
   quizPickHint: "Pick an answer. The question is on the big screen.",
-  quizWaiting: "Waiting for the result…",
+  quizChangeHint: "Tap another letter to change your answer until time runs out.",
   quizTimesUp: "Time's up. Waiting for the result…",
   quizOffline: "Reconnecting… your answer can't be sent right now.",
   quizCorrect: "Correct!",
@@ -211,7 +211,7 @@ const ja: Texts = {
 
   quizTitle: "クイズ",
   quizPickHint: "答えを選んでください。問題は大きな画面に出ています。",
-  quizWaiting: "結果を待っています…",
+  quizChangeHint: "時間切れまで、ほかの文字を押すと答えを変えられます。",
   quizTimesUp: "時間切れです。結果を待っています…",
   quizOffline: "再接続中です。今は答えを送れません。",
   quizCorrect: "正解！",
