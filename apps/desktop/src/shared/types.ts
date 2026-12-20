@@ -70,15 +70,28 @@ export type QuizState = Readonly<
 
 export type QuizRankingEntry = Readonly<{ rank: number; name: string; correctCount: number }>;
 
+/**
+ * 答えた 1 人ぶんの観客。`key` は出題の中で人ごとに決まる番号 (答えた順で、選び直しても変わらない) で、名前も ID も持たない。
+ * オーバーレイは、番号で同じ人の観客を追い、選択肢が変わったらその枠へ動かす。
+ */
+export type QuizCrowdMember = Readonly<{ key: number; choice: QuizChoice }>;
+
 /** オーバーレイに出すクイズの画面。`null` は何も出さない。 */
 export type QuizView = Readonly<
-  | { phase: "open"; question: string; choices: readonly string[]; closesAt: number }
+  | {
+      phase: "open";
+      question: string;
+      choices: readonly string[];
+      closesAt: number;
+      crowd: readonly QuizCrowdMember[];
+    }
   | {
       phase: "revealed";
       question: string;
       choices: readonly string[];
       correct: QuizChoice;
       counts: Readonly<Record<QuizChoice, number>>;
+      crowd: readonly QuizCrowdMember[];
       /** 正解した人の名前。答えが速い順で、表示する数に切ってある。 */
       winners: readonly string[];
       /** 表示しきれなかった正解者の数。 */

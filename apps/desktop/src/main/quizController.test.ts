@@ -96,6 +96,7 @@ describe("出題を始める", () => {
       question: "What is 1+1?",
       choices: ["1", "2", "3", "4"],
       closesAt: 1_000_000 + QUIZ_DURATION_MS,
+      crowd: [],
     });
     expect(lastState()).toEqual({
       kind: "open",
@@ -155,14 +156,61 @@ const lastStateOrIdle = () => {
 };
 
 describe("答えの受け取り", () => {
-  it("同じ人の 2 回目、別の出題の答え、出題前の答えは数えない", () => {
+  it("同じ人の選び直しは人数を増やさない。別の出題の答えと出題前の答えは数えない", () => {
     quiz.handleAnswer(answer("early", "A"));
     quiz.start(START);
     quiz.handleAnswer(answer("a", "A"));
-    quiz.handleAnswer(answer("a", "B"));
+    quiz.handleAnswer(answer("a", "B", 2000));
     quiz.handleAnswer(answer("b", "A", 1000, "other-quiz-id"));
     quiz.handleAnswer(answer("c", "C"));
     expect(lastState()).toMatchObject({ kind: "open", answerCount: 2 });
+  });
+
+  it("答えが届くたびに、オーバーレイへ観客 (人ごとの番号と今の選択肢) を出し直す。名前も ID も載せない", () => {
+    quiz.start(START);
+    quiz.handleAnswer(answer("alice", "A"));
+    quiz.handleAnswer(answer("bob", "B"));
+    expect(lastView()).toMatchObject({
+      phase: "open",
+      crowd: [
+        { key: 0, choice: "A" },
+        { key: 1, choice: "B" },
+      ],
+    });
+
+    quiz.handleAnswer(answer("alice", "C", 3000));
+    expect(lastView()).toMatchObject({
+      crowd: [
+        { key: 0, choice: "C" },
+        { key: 1, choice: "B" },
+      ],
+    });
+    const everything = JSON.stringify(overlay);
+    expect(everything).not.toContain("alice");
+    expect(everything).not.toContain("name-");
+  });
+
+  it("オーバーレイが読み込み直したとき、観客も含めた今の画面を出し直せる", () => {
+    quiz.start(START);
+    quiz.handleAnswer(answer("alice", "A"));
+    expect(quiz.overlayEvent()).toMatchObject({
+      type: "quiz",
+      view: { phase: "open", crowd: [{ key: 0, choice: "A" }] },
+    });
+  });
+
+  it("選び直しは、締め切りの採点で最後の答えと最後の時間になる", () => {
+    quiz.start(START);
+    quiz.handleAnswer(answer("changer", "A", 500));
+    quiz.handleAnswer(answer("early", "B", 3000));
+    quiz.handleAnswer(answer("changer", "B", 8000));
+    quiz.closeNow();
+    expect(closeMessage()).toMatchObject({
+      results: [
+        { userId: "early", rank: 1 },
+        { userId: "changer", rank: 2 },
+      ],
+    });
   });
 });
 
@@ -202,10 +250,23 @@ describe("締め切りと発表", () => {
       choices: ["1", "2", "3", "4"],
       correct: "B",
       counts: { A: 1, B: 2, C: 0, D: 0 },
+      crowd: [
+        { key: 0, choice: "B" },
+        { key: 1, choice: "B" },
+        { key: 2, choice: "A" },
+      ],
       winners: ["name-fast", "name-slow"],
       moreWinners: 0,
     });
     expect(lastState()).toEqual({ kind: "revealed" });
+  });
+
+  it("締め切りから発表まで 2 秒待つ (回線の遅い人の最後の選び直しを採点に入れるため)", () => {
+    playRound(START, [answer("a", "B")]);
+    vi.advanceTimersByTime(QUIZ_DURATION_MS + 1_999);
+    expect(closeMessage()).toBeUndefined();
+    vi.advanceTimersByTime(1);
+    expect(closeMessage()).toBeDefined();
   });
 
   it("「今すぐ閉じる」は猶予を待たずに閉じ、あとで締め切りが来ても二重に閉じない", () => {

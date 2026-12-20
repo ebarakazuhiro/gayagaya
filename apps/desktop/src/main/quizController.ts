@@ -11,6 +11,7 @@ import type {
   OverlayEvent,
   QuizStartInput,
   QuizStartResult,
+  QuizCrowdMember,
   QuizState,
   QuizView,
 } from "../shared/types";
@@ -28,8 +29,9 @@ import type { MainTexts } from "./texts";
  * 締め切りのあと、ホストが閉じるまで待つ時間 (ミリ秒)。サーバーは自分の時計の締め切りまでの答えを中継するので、
  * 締め切りちょうどに送られた答えがホストに届くまでの分を待つ。これより短いと、回線の遅い人の答えが採点から漏れる。
  * 参加者の端末のカウントダウンはサーバーの締め切りで 0 になるので、結果が出るまでこの分だけ「待ち」が続く。
+ * オーバーレイもこのあいだ「締め切り」を出して、観客の最後の動きを見せてから発表する。
  */
-export const QUIZ_CLOSE_GRACE_MS = 1_000;
+export const QUIZ_CLOSE_GRACE_MS = 2_000;
 /** 正解・選択肢ごとの人数・正解者の名前を見せる時間。人数の多い会場でも、名前を目で追える長さ。 */
 export const QUIZ_REVEAL_MS = 10_000;
 /** 発表のあとに、通算の上位を見せる時間。 */
@@ -60,6 +62,10 @@ type OpenQuiz = Readonly<{
   closesAt: number;
   answers: ReadonlyMap<string, QuizAnswer>;
 }>;
+
+/** 答えた順の番号と今の選択肢。番号は集まりの並びで決まり、選び直しても変わらない (`recordAnswer` が並びを保つ)。 */
+const crowdOf = (answers: ReadonlyMap<string, QuizAnswer>): readonly QuizCrowdMember[] =>
+  [...answers.values()].map(({ choice }, key) => ({ key, choice }));
 
 type QuizAnswerEvent = Extract<ServerEvent, { type: "quiz-answer" }>;
 
@@ -118,12 +124,13 @@ export class QuizController {
         question: parsed.input.question,
         choices: parsed.input.choices,
         closesAt,
+        crowd: [],
       },
     );
     return { ok: true };
   }
 
-  /** サーバーから届いた答え。出題中の ID に合うものだけを、最初の 1 回だけ数える。 */
+  /** サーバーから届いた答え。出題中の ID に合うものだけを数え、選び直しは最後の答えにする。 */
   handleAnswer(event: QuizAnswerEvent): void {
     const open = this.open;
     if (!open || open.id !== event.quizId) return;
@@ -141,7 +148,17 @@ export class QuizController {
     );
     if (answers === open.answers) return;
     this.open = { ...open, answers };
-    this.setState({ kind: "open", closesAt: open.closesAt, answerCount: answers.size });
+    // 人数が変わらない選び直しでも、観客は動くので、画面は毎回出し直す。
+    this.show(
+      { kind: "open", closesAt: open.closesAt, answerCount: answers.size },
+      {
+        phase: "open",
+        question: open.input.question,
+        choices: open.input.choices,
+        closesAt: open.closesAt,
+        crowd: crowdOf(answers),
+      },
+    );
   }
 
   /** 締め切りを待たずに閉じる。出題中でなければ何もしない。 */
@@ -213,6 +230,7 @@ export class QuizController {
         choices: open.input.choices,
         correct,
         counts: outcome.counts,
+        crowd: crowdOf(open.answers),
         winners: outcome.correctAnswers.slice(0, MAX_WINNER_NAMES).map((answer) => answer.name),
         moreWinners: Math.max(0, outcome.correctAnswers.length - MAX_WINNER_NAMES),
       },

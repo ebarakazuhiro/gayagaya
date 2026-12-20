@@ -25,15 +25,17 @@ export type RankedStanding = Standing & Readonly<{ rank: number }>;
 export const emptyScoreboard: Scoreboard = new Map();
 
 /**
- * 答えを集める。同じ人の 2 回目と、制限時間を過ぎた答えは無視する (サーバーも弾くが、ホストの採点でも守る:
- * 再読み込みと休止が重なると、サーバーは答え済みを忘れうる)。渡した集まりは書き換えず、新しいものを返す。
+ * 答えを集める。同じ人が選び直したら、最後の答えと、その選び直した時間に置き換える (順位は最後に選んだ時刻で決まる)。
+ * 置き換えても集まりの中の並びは変わらない: オーバーレイの人ごとの番号が、並びで決まるため。
+ * 同じ選択肢が重ねて届いたときは、最初の時間を残す (サーバーは重ねて送らないが、古いサーバーや再接続で届いても、時間が遅い方へずれないように)。
+ * 制限時間を過ぎた答えは無視する (サーバーも弾くが、ホストの採点でも守る)。渡した集まりは書き換えず、新しいものを返す。
  */
 export const recordAnswer = (
   answers: ReadonlyMap<string, QuizAnswer>,
   answer: QuizAnswer,
   durationMs: number,
 ): ReadonlyMap<string, QuizAnswer> =>
-  answers.has(answer.userId) || answer.elapsedMs > durationMs
+  answer.elapsedMs > durationMs || answers.get(answer.userId)?.choice === answer.choice
     ? answers
     : new Map([...answers, [answer.userId, answer]]);
 
