@@ -1,8 +1,14 @@
 import * as v from "valibot";
 
-/** 4 択の選択肢。表示もこの文字で、サーバーと参加者に渡るのもこの文字だけ。 */
+/** 選択肢の文字 (最大 4 つ)。表示もこの文字で、サーバーと参加者に渡るのもこの文字だけ。出題は、この先頭から選択肢の数だけを使う。 */
 export const QUIZ_CHOICES = ["A", "B", "C", "D"] as const;
 export type QuizChoice = (typeof QUIZ_CHOICES)[number];
+export const QUIZ_MIN_CHOICES = 2;
+export const QUIZ_MAX_CHOICES = QUIZ_CHOICES.length;
+
+/** 選択肢が `count` 個の出題で使う文字 (A から順に)。 */
+export const quizChoicesFor = (count: number): readonly QuizChoice[] =>
+  QUIZ_CHOICES.slice(0, count);
 
 /** 出題から締め切りまでの時間 (ミリ秒)。固定で、ホストは選べない。 */
 export const QUIZ_DURATION_MS = 10_000;
@@ -33,6 +39,13 @@ export const quizIdSchema = v.pipe(
   v.regex(/^[A-Za-z0-9_-]{8,64}$/, "Invalid quiz ID."),
 );
 
+export const quizChoiceCountSchema = v.pipe(
+  v.number(),
+  v.integer(),
+  v.minValue(QUIZ_MIN_CHOICES),
+  v.maxValue(QUIZ_MAX_CHOICES),
+);
+
 const rankSchema = v.pipe(v.number(), v.integer(), v.minValue(1));
 
 /** 締め切りでホストが渡す、1 人ぶんの結果。正解者だけを載せる (間違えた人・答えなかった人は載せず、参加者には `you: null` が届く)。 */
@@ -52,6 +65,8 @@ export const quizOpenHostMessageSchema = v.object({
     v.minValue(MIN_QUIZ_DURATION_MS),
     v.maxValue(MAX_QUIZ_DURATION_MS),
   ),
+  // v0.0.5 までのアプリは送らない。無ければ 4 択として扱う。
+  choiceCount: v.optional(quizChoiceCountSchema),
 });
 
 export const quizCloseHostMessageSchema = v.object({
@@ -78,6 +93,8 @@ export const participantEventSchema = v.variant("type", [
     quizId: quizIdSchema,
     // 締め切りまでの残り。サーバーの時計で測った値で、受け取った端末の時計に足して使う (端末の時計のずれの影響を受けない)。
     remainingMs: v.pipe(v.number(), v.integer(), v.minValue(1)),
+    // 選択肢の数。この数だけボタンを出す。count を知らない古いサーバーのイベントは 4 択として読む。
+    choiceCount: v.optional(quizChoiceCountSchema, QUIZ_MAX_CHOICES),
     // 途中から (再読み込みや再接続で) 入った人が、すでに答えていれば、その選択肢。
     answered: v.nullable(quizChoiceSchema),
   }),

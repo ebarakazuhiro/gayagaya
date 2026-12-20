@@ -19,6 +19,7 @@ const open = (
   type: "quiz-open",
   quizId: QUIZ_ID,
   remainingMs,
+  choiceCount: 4,
   answered,
 });
 const result = (you: { rank: number; streak: number } | null): ParticipantEvent => ({
