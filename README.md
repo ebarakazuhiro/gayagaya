@@ -36,10 +36,10 @@ The server only relays messages. Comments are kept on the host's Mac, and the se
 - **Effects.** Short comments are drawn bigger. The same text repeated by several people turns into a wall of 弾幕.
   Busy moments trigger FEVER, with a glowing screen edge. Reactions have their own effects when many pile up.
 - **Sound.** Big moments (large tips, a wall of 弾幕, FEVER, a total-amount milestone, and each step of a quiz) also play a short sound, only on the host's Mac: recorded sounds for large tips, FEVER, milestones and the quiz ranking, synthesized ones for the rest. Turn it off with **Sound** in the control window.
-- **Quiz.** The host can run a four-choice question from the desktop app. The question and choices appear on the host's screen,
-  the audience taps A, B, C or D on their phones (10 seconds, one answer each), and the screen shows the correct answer, how many picked each choice,
+- **Quiz.** The host can run a question with two to four choices from the desktop app. The question and choices appear on the host's screen,
+  the audience taps one of the lettered buttons (A up to D, one per choice) on their phones (10 seconds, one answer each), and the screen shows the correct answer, how many picked each choice,
   who got it right fastest, and a ranking. People who got it right see a "Correct!" on their phone with their rank and streak.
-  The question text, the choices and the correct answer stay on the host's Mac until the reveal: the server only sees who picked which letter and when,
+  The question text, the choices and the correct answer stay on the host's Mac until the reveal: the server only sees how many choices there are, who picked which letter and when,
   and the one correct letter at the end. Scores live in the app's memory for the current room and are lost when the room ends or the app quits.
 
 ## Use it
