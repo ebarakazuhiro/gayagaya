@@ -18,10 +18,13 @@ import { createReactionLayer } from "./reactions";
 import { createSoundEngine } from "./sound/engine";
 import { createSpotlightLayer } from "./spotlight";
 import "./style.css";
+import { locale, t } from "./texts";
 import { visibleHeightPx } from "./viewport";
 
 // オーバーレイ窓の renderer。今届いた comment だけを流す。読み込んだ履歴は合計の基準だけに使い、流さない (設計書 6.3、8.6)。
 // 投稿された文字列は必ず textContent で描く。
+
+document.documentElement.lang = locale;
 
 const stage = document.getElementById("stage") as HTMLDivElement;
 
@@ -65,7 +68,7 @@ const applyHeat = (addition: HeatEvent | null): void => {
   const result = advanceHeat(heatState, addition, Date.now());
   heatState = result.state;
   if (result.entered) {
-    playCenterText(stage, "FEVER", FEVER_TEXT_MS, "effect-jumbo-text effect-fever-text");
+    playCenterText(stage, t.feverShout, FEVER_TEXT_MS, "effect-jumbo-text effect-fever-text");
     playPartyConfetti(stage);
     sound.play("fever");
   }
@@ -77,7 +80,11 @@ let milestoneTrackingState = baselineMilestoneState([]);
 
 const celebrateMilestone = (milestone: number): void => {
   playClapCrackers(stage);
-  playCenterText(stage, `${formatAmount(milestone)} total!`, SUPERCHAT_TOTAL_MILESTONE_DISPLAY_MS);
+  playCenterText(
+    stage,
+    t.superchatTotalShout(formatAmount(milestone)),
+    SUPERCHAT_TOTAL_MILESTONE_DISPLAY_MS,
+  );
   sound.play("milestone");
 };
 

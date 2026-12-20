@@ -3,6 +3,7 @@ import { prefersReducedMotion } from "./motion";
 import { advanceCombo, createComboState, type ComboGauge, type ComboResult } from "./combo";
 import { playEffectByReaction } from "./effects";
 import { REACTION_SIZE_RANGE_PX, reactionMotion } from "./reactionMotion";
+import { t } from "./texts";
 
 /** 同時に画面に置けるリアクションの上限 (設計書 8.5)。超えた分は出さない。 */
 const MAX_REACTIONS_ON_SCREEN = 80;
@@ -27,7 +28,7 @@ export const createReactionLayer = (
     deps.renderGauges(result.gauges);
     if (result.jumbo) {
       for (const reaction of REACTION_IDS) playEffectByReaction[reaction](stage);
-      deps.playCenterText("ON FIRE!", 3000);
+      deps.playCenterText(t.onFireShout, 3000);
     } else {
       for (const effect of result.effects) playEffectByReaction[effect](stage);
     }
