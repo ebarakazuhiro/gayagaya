@@ -27,10 +27,15 @@ export const moveQuiz = (
   return [...rest.slice(0, to), moved, ...rest.slice(to)];
 };
 
-export const nextUpQuiz = (
+/**
+ * 次に出す番の問題。出した問題のうち一覧で一番後ろの、次の行。何も出していなければ最初の行。
+ * 最後の行を出し終えたら undefined。飛ばした行へは戻らない (戻りたいときは、行を選んで出す)。
+ */
+export const turnQuiz = (
   list: readonly PreparedQuiz[],
   askedIds: readonly string[],
-): PreparedQuiz | undefined => list.find((item) => !askedIds.includes(item.id));
+): PreparedQuiz | undefined =>
+  list[list.reduce((last, item, index) => (askedIds.includes(item.id) ? index : last), -1) + 1];
 
 /**
  * 出題中の問題の ID。出した記録は一覧に残る ID だけなので、出題中の問題を消されると、最後の ID が前の問題に戻る。

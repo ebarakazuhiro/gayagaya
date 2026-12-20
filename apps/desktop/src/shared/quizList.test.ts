@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dropIndex, moveQuiz, nextUpQuiz, removeQuiz, trackOpenId, upsertQuiz } from "./quizList";
+import { dropIndex, moveQuiz, removeQuiz, trackOpenId, turnQuiz, upsertQuiz } from "./quizList";
 import type { PreparedQuiz } from "./types";
 
 const quiz = (id: string, question = `問題 ${id}`): PreparedQuiz => ({
@@ -64,20 +64,34 @@ describe("用意した問題の一覧", () => {
     });
   });
 
-  describe("nextUpQuiz", () => {
-    it("まだ出していない最初の問題を選ぶ", () => {
-      expect(nextUpQuiz(abc, [])?.id).toBe("a");
-      expect(nextUpQuiz(abc, ["a"])?.id).toBe("b");
+  describe("turnQuiz", () => {
+    it("何も出していなければ、最初の行", () => {
+      expect(turnQuiz(abc, [])?.id).toBe("a");
     });
 
-    it("出した順ではなく、一覧の順で選ぶ", () => {
-      expect(nextUpQuiz(abc, ["b"])?.id).toBe("a");
-      expect(nextUpQuiz(abc, ["c", "a"])?.id).toBe("b");
+    it("出した問題のうち一番後ろの、次の行", () => {
+      expect(turnQuiz(abc, ["a"])?.id).toBe("b");
+      expect(turnQuiz(abc, ["a", "b"])?.id).toBe("c");
     });
 
-    it("全部出していたら undefined", () => {
-      expect(nextUpQuiz(abc, ["c", "b", "a"])).toBeUndefined();
-      expect(nextUpQuiz([], [])).toBeUndefined();
+    it("飛ばした行があっても戻らない。番号の大きい方を基準にする", () => {
+      expect(turnQuiz(abc, ["b"])?.id).toBe("c");
+      expect(turnQuiz(abc, ["c", "a"])).toBeUndefined();
+    });
+
+    it("出した順ではなく、一覧での位置で決める", () => {
+      expect(turnQuiz(abc, ["b", "a"])?.id).toBe("c");
+    });
+
+    it("一覧にない ID は無視する", () => {
+      expect(turnQuiz(abc, ["zzz"])?.id).toBe("a");
+      expect(turnQuiz(abc, ["a", "zzz"])?.id).toBe("b");
+    });
+
+    it("最後の行を出していたら、または一覧が空なら undefined", () => {
+      expect(turnQuiz(abc, ["c"])).toBeUndefined();
+      expect(turnQuiz(abc, ["c", "b", "a"])).toBeUndefined();
+      expect(turnQuiz([], [])).toBeUndefined();
     });
   });
 

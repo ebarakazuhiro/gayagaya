@@ -569,8 +569,9 @@ input:disabled {
 }
 
 /*
- * クイズ欄。ルーム欄と同じカードで、次に出す問題・用意した問題の一覧・行の場で開く編集欄を縦に並べる。
- * 一覧の行は、取っ手・番号 (出したら ✓)・問題文 (1 行に切る)・選択肢の数・編集・出題。正解は閉じた行には出さない。
+ * クイズ欄。ルーム欄と同じカードで、用意した問題の一覧と、行の場で開く編集欄を縦に並べる。
+ * 閉じた行は、取っ手・番号 (出したら ✓ も)・問題文 (1 行に切る)・編集。次の番の行 (選んだ行、出題中の行) だけ開いて、
+ * 問題文全部・選択肢・出題ボタンを出す。正解はどちらの行にも出さない (画面共有に映るため)。編集欄だけが見せる。
  */
 .quiz {
   display: flex;
@@ -593,36 +594,20 @@ input:disabled {
   font-weight: 700;
 }
 
-.quiz-status p {
-  margin: 0;
-}
-
-.quiz-next,
 .quiz-live {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--line-strong);
+  padding: var(--space-3);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-control);
   background: var(--surface-2);
 }
 
-.quiz-live {
-  border-color: var(--accent);
-}
-
-.quiz-next-label {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-
-.quiz-next-text,
 .quiz-live-title {
+  margin: 0;
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
 .quiz-progress {
@@ -646,7 +631,7 @@ input:disabled {
 .quiz-row {
   position: relative;
   display: grid;
-  grid-template-columns: auto 1.75em minmax(0, 1fr) auto auto;
+  grid-template-columns: auto 2.75em minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) 0;
@@ -676,16 +661,93 @@ input:disabled {
   bottom: -1px;
 }
 
+.quiz-row-expanded {
+  align-items: start;
+  padding: var(--space-3) var(--space-2);
+  background: var(--surface-2);
+}
+
+.quiz-row-expanded > .quiz-body {
+  grid-column: 3;
+}
+
+.quiz-row-expanded > .quiz-live {
+  grid-column: 1 / -1;
+}
+
+.quiz-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.quiz-question {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.quiz-answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.quiz-answer {
+  display: flex;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.quiz-answer .quiz-letter {
+  flex: none;
+  width: 1.5em;
+}
+
 .quiz-row-editing {
   display: block;
   padding: var(--space-3) 0;
 }
 
 .quiz-num {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
   color: var(--text-muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+.quiz-check {
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+}
+
+/* 閉じた行の本体。行そのものが押せる。 */
+button.quiz-show {
+  display: block;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+button.quiz-show:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+button.quiz-show:disabled {
+  color: var(--text-muted);
 }
 
 .quiz-text {
@@ -698,8 +760,8 @@ input:disabled {
 
 /* 行の中の小さなボタン。押すまでは枠も地も付けない。 */
 button.quiz-icon {
-  min-width: 32px;
-  min-height: 32px;
+  min-width: 36px;
+  min-height: 36px;
   padding: 0;
   border-color: transparent;
   background: transparent;
@@ -715,9 +777,13 @@ button.quiz-grip {
   cursor: grab;
 }
 
+button.quiz-edit {
+  font-size: 20px;
+}
+
 button.quiz-start {
-  min-height: 32px;
-  padding: 0 var(--space-3);
+  min-height: 44px;
+  width: 100%;
 }
 
 button.quiz-add {
@@ -793,6 +859,7 @@ input[type="radio"] {
 }
 
 .quiz-error:empty,
+.quiz .note:empty,
 .quiz .note[hidden] {
   display: none;
 }

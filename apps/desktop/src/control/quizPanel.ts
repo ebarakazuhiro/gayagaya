@@ -1,6 +1,6 @@
 import { QUIZ_CHOICES, QUIZ_CHOICE_MAX_CHARS, QUIZ_QUESTION_MAX_CHARS } from "@gayagaya/shared";
 import { parseQuizInput } from "../shared/quizInput";
-import { dropIndex, nextUpQuiz, trackOpenId } from "../shared/quizList";
+import { dropIndex, trackOpenId, turnQuiz } from "../shared/quizList";
 import type {
   PreparedQuiz,
   QuizStartResult,
@@ -82,6 +82,8 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   let startButtons: HTMLButtonElement[] = [];
   let rendered: { quizzes: unknown; askedIds: readonly string[]; open: boolean } | undefined;
   let openId: string | undefined;
+  /** 「次の番」の代わりに、操作する人が選んだ行。この窓の中だけで持つ。 */
+  let selectedId: string | undefined;
 
   // 編集欄は 1 つの要素を使い回す。コメントが届いて一覧を作り直しても、入力が消えないように。
   const question = textInput("Question", QUIZ_QUESTION_MAX_CHARS, "Question");
@@ -171,7 +173,6 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     renderBody();
   }
 
-  const status = el("div", "quiz-status");
   const progress = el("p", "quiz-progress");
   const closeNow = button("Close now", () => void api.closeNow().catch(onFailure));
   const startError = el("p", "quiz-error");
@@ -201,40 +202,18 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     return node;
   };
 
-  const statusBlock = (): HTMLElement => {
-    const { quizzes, askedIds, quiz } = current;
-    if (quiz.kind === "open") {
-      const number = quizzes.findIndex((item) => item.id === openId) + 1;
-      const live = el("div", "quiz-live");
-      live.append(
-        el(
-          "p",
-          "quiz-live-title",
-          number > 0 ? `Question ${number} is open` : "A question is open",
-        ),
-        progress,
-        closeNow,
-      );
-      return live;
-    }
-    const next = nextUpQuiz(quizzes, askedIds);
-    if (next) {
-      const block = el("div", "quiz-next");
-      block.append(
-        el("p", "quiz-next-label", "Up next"),
-        el("p", "quiz-next-text", next.question),
-        startButton(next.id, `Start question ${quizzes.indexOf(next) + 1}`, "primary"),
-      );
-      return block;
-    }
-    return el(
-      "p",
-      "note",
-      quizzes.length > 0 ? "All questions asked" : "No questions yet. Add the first one below.",
-    );
+  const live = el("div", "quiz-live");
+  const liveTitle = el("p", "quiz-live-title");
+  live.append(liveTitle, progress, closeNow);
+
+  /** 出題中の行の下に出す、状況と「Close now」。作り直しても要素は同じものを使う。 */
+  const liveBlock = (number: number): HTMLElement => {
+    liveTitle.textContent = number > 0 ? `Question ${number} is open` : "A question is open";
+    return live;
   };
 
   const list = el("ol", "quiz-list");
+  const summary = el("p", "note");
 
   function focusGrip(): void {
     if (focusGripId === undefined) return;
@@ -258,7 +237,7 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
     }
   };
 
-  const row = (quiz: PreparedQuiz, index: number): HTMLElement => {
+  const row = (quiz: PreparedQuiz, index: number, expanded: boolean): HTMLElement => {
     const number = index + 1;
     const asked = current.askedIds.includes(quiz.id);
     const item = el("li", "quiz-row");
@@ -318,15 +297,51 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
       if (to !== null) moveTo(dropped, to);
     });
 
-    const mark = el("span", "quiz-num", asked ? "✓" : String(number));
+    const mark = el("span", "quiz-num", String(number));
+    if (asked) mark.append(el("span", "quiz-check", "✓"));
     mark.setAttribute("aria-label", asked ? `Question ${number}, asked` : `Question ${number}`);
-    const text = el("span", "quiz-text", quiz.question);
-    text.title = quiz.question;
-    const edit = iconButton("✎", `Edit question ${number}`, () => openEditor(quiz.id));
+    const edit = iconButton(
+      "✎",
+      `Edit question ${number}`,
+      () => openEditor(quiz.id),
+      "quiz-icon quiz-edit",
+    );
     edit.disabled = editing !== null;
-    const start = startButton(quiz.id, "Start", "quiz-start");
-    start.setAttribute("aria-label", `Start question ${number}`);
-    item.append(grip, mark, text, edit, start);
+
+    if (!expanded) {
+      const show = button(
+        "",
+        () => {
+          selectedId = quiz.id;
+          renderBody();
+        },
+        "quiz-show",
+      );
+      show.append(el("span", "quiz-text", quiz.question));
+      show.setAttribute("aria-label", `Show question ${number}`);
+      show.title = quiz.question;
+      show.disabled = current.quiz.kind === "open";
+      item.append(grip, mark, show, edit);
+      return item;
+    }
+
+    item.classList.add("quiz-row-expanded");
+    const body = el("div", "quiz-body");
+    const letters = el("ul", "quiz-answers");
+    QUIZ_CHOICES.forEach((letter, i) => {
+      const answer = el("li", "quiz-answer");
+      answer.append(
+        el("span", "quiz-letter", letter),
+        el("span", undefined, quiz.choices[i] ?? ""),
+      );
+      letters.append(answer);
+    });
+    body.append(el("p", "quiz-question", quiz.question), letters);
+    if (current.quiz.kind === "open") body.append(liveBlock(number));
+    else {
+      body.append(startButton(quiz.id, `Start question ${number}`, "primary quiz-start"));
+    }
+    item.append(grip, mark, body, edit);
     return item;
   };
 
@@ -352,9 +367,9 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
 
   panel.append(
     el("h2", undefined, "Quiz"),
-    status,
     startError,
     list,
+    summary,
     add,
     reorderHint,
     notice,
@@ -365,6 +380,13 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
   /** 状態欄と一覧の行を作り直す。編集欄の入力は保つ (作り直しで外れるフォーカスと選択も戻す)。 */
   function renderBody(): void {
     const { quizzes, askedIds, quiz } = current;
+    // 出したあと、または選んだ行が一覧から消えたら、選びを捨てて「次の番」に戻す。
+    if (
+      (rendered !== undefined && rendered.askedIds !== askedIds) ||
+      !quizzes.some((item) => item.id === selectedId)
+    ) {
+      selectedId = undefined;
+    }
     openId =
       quiz.kind === "open"
         ? trackOpenId(openId, rendered?.askedIds ?? [], askedIds, quizzes)
@@ -381,13 +403,27 @@ export const createQuizPanel = (api: QuizApi, onFailure: (error: unknown) => voi
         : null;
 
     startButtons = [];
-    status.replaceChildren(statusBlock());
+    const open = quiz.kind === "open";
+    const turn = turnQuiz(quizzes, askedIds);
+    const expandedId = open ? openId : (selectedId ?? turn?.id);
     const rows = quizzes.map((item, index) =>
-      editing?.id === item.id ? editorRow() : row(item, index),
+      editing?.id === item.id ? editorRow() : row(item, index, item.id === expandedId),
     );
     if (editing?.id === null) rows.push(editorRow());
+    // 出題中の問題が一覧から消えていても、状況と「Close now」の置き場は残す。
+    if (open && !quizzes.some((item) => item.id === openId)) {
+      const orphan = el("li", "quiz-row quiz-row-expanded");
+      orphan.append(liveBlock(0));
+      rows.unshift(orphan);
+    }
     list.replaceChildren(...rows);
     list.hidden = rows.length === 0;
+    summary.textContent =
+      quizzes.length === 0
+        ? "No questions yet. Add the first one below."
+        : !open && expandedId === undefined
+          ? "All questions asked"
+          : "";
     add.disabled = editing !== null;
     reorderHint.hidden = quizzes.length < 2;
 
