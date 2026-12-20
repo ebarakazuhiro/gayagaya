@@ -32,3 +32,23 @@ export const nextUpQuiz = (
   list: readonly PreparedQuiz[],
   askedIds: readonly string[],
 ): PreparedQuiz | undefined => list.find((item) => !askedIds.includes(item.id));
+
+/** 最後に出した問題の、一覧での位置 (出題中なら、いま出している問題)。無ければ -1。 */
+export const lastAskedIndex = (
+  list: readonly PreparedQuiz[],
+  askedIds: readonly string[],
+): number => list.findIndex((item) => item.id === askedIds.at(-1));
+
+/** `overId` の行の前 (`after` が false) か後ろに `dragId` を落としたときの、動かしたあとの位置。 */
+export const dropIndex = (
+  list: readonly PreparedQuiz[],
+  dragId: string,
+  overId: string,
+  after: boolean,
+): number | null => {
+  const from = list.findIndex((item) => item.id === dragId);
+  const over = list.findIndex((item) => item.id === overId);
+  if (from < 0 || over < 0) return null;
+  const to = over + (after ? 1 : 0);
+  return from < to ? to - 1 : to;
+};

@@ -188,10 +188,6 @@ export class RoomController {
   }
 
   /** `rawInput` は操作窓から来た値なので、使う前に検証する。 */
-  startQuiz(rawInput: unknown): QuizStartResult {
-    return this.quiz.start(rawInput);
-  }
-
   saveQuiz(rawInput: unknown): Promise<QuizStartResult> {
     return this.quizzes.save(rawInput);
   }

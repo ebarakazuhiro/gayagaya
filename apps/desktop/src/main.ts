@@ -80,7 +80,6 @@ ipcMain.handle("gayagaya:copyJoinUrl", () => {
   const url = controller.joinUrl();
   if (url) clipboard.writeText(url);
 });
-ipcMain.handle("gayagaya:startQuiz", (_event, input: unknown) => controller.startQuiz(input));
 ipcMain.handle("gayagaya:saveQuiz", (_event, input: unknown) => controller.saveQuiz(input));
 ipcMain.handle("gayagaya:deleteQuiz", (_event, id: unknown) => controller.deleteQuiz(String(id)));
 ipcMain.handle("gayagaya:moveQuiz", (_event, id: unknown, toIndex: unknown) =>

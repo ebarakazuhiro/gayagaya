@@ -127,9 +127,7 @@ export type GayagayaApi = Readonly<{
   deleteComment: (id: string) => Promise<void>;
   copyJoinUrl: () => Promise<void>;
   exportComments: () => Promise<ExportResult>;
-  /** 出題する。問題文・選択肢・正解は main だけが持ち、締め切りまでこの Mac の外へ出さない。 */
-  startQuiz: (input: QuizStartInput) => Promise<QuizStartResult>;
-  /** 問題を足す・上書きする。保存先はこの Mac のファイルだけ。 */
+  /** 問題を足す・上書きする。問題文・選択肢・正解は、保存先のこの Mac のファイルと main にだけ置き、締め切りまでこの Mac の外へ出さない。 */
   saveQuiz: (input: SaveQuizInput) => Promise<QuizStartResult>;
   deleteQuiz: (id: string) => Promise<void>;
   /** `toIndex` は、動かしたあとの並びでの位置。 */

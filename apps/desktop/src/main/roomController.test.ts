@@ -213,19 +213,26 @@ describe("RoomController", () => {
       choices: ["ひみつ A", "ひみつ B", "ひみつ C", "ひみつ D"],
       correct: "C",
     } as const;
+    /** 問題を用意して、その場で出す。 */
+    const startQuiz = async (controller: RoomController) => {
+      await controller.saveQuiz(quizInput);
+      const list = control.filter((e) => e.type === "quiz-list").at(-1);
+      const id = list?.type === "quiz-list" ? list.quizzes.at(-1)?.id : undefined;
+      return controller.startPreparedQuiz(id ?? "");
+    };
     const quizFrames = (socket: FakeSocket) =>
       socket.frames.map((frame) => JSON.parse(frame) as { type: string });
 
     it("つながっていないあいだは出題を始められない", async () => {
       const controller = newController(roomStore());
       await controller.start();
-      const result = controller.startQuiz(quizInput);
+      const result = await startQuiz(controller);
       expect(result.ok).toBe(false);
     });
 
     it("出題はサーバーへ ID と制限時間だけを送り、問題文・選択肢・正解は、閉じるまでソケットに載らない", async () => {
       const { socket, controller } = await start();
-      expect(controller.startQuiz(quizInput)).toEqual({ ok: true });
+      expect(await startQuiz(controller)).toEqual({ ok: true });
 
       const frames = quizFrames(socket);
       expect(frames.map((frame) => frame.type)).toEqual(["quiz-open"]);
@@ -235,7 +242,7 @@ describe("RoomController", () => {
 
     it("サーバーから届いた答えを採点し、閉じたときに正解の文字と正解者の順位だけを送る", async () => {
       const { socket, controller } = await start();
-      controller.startQuiz(quizInput);
+      await startQuiz(controller);
       const quizId = (quizFrames(socket)[0] as unknown as { quizId: string }).quizId;
       const user = { id: "u-1", name: "Aさん" };
       await deliver(socket, { type: "quiz-answer", quizId, choice: "C", user, elapsedMs: 1200 });
@@ -262,15 +269,17 @@ describe("RoomController", () => {
       });
     });
 
-    it("renderer に送るイベントに、締め切り前の正解は含まれない", async () => {
+    it("オーバーレイ (会場に映る窓) と、用意した問題の一覧以外の操作窓のイベントに、締め切り前の正解は含まれない", async () => {
       const { controller } = await start();
-      controller.startQuiz(quizInput);
-      expect(JSON.stringify([...control, ...overlay])).not.toContain('"correct"');
+      await startQuiz(controller);
+      expect(
+        JSON.stringify([...control.filter((e) => e.type !== "quiz-list"), ...overlay]),
+      ).not.toContain('"correct"');
     });
 
     it("ルームを終えたら、出題も成績も消え、画面からも消す", async () => {
       const { controller } = await start();
-      controller.startQuiz(quizInput);
+      await startQuiz(controller);
       await controller.endRoom();
       expect(control.filter((e) => e.type === "quiz").at(-1)).toEqual({
         type: "quiz",
@@ -281,7 +290,7 @@ describe("RoomController", () => {
 
     it("出題の直後にホストの接続が 1008 で閉じられたら、出題を取り消して、サーバーが未対応だと操作窓に出す", async () => {
       const { controller, socket } = await start();
-      controller.startQuiz(quizInput);
+      await startQuiz(controller);
       socket.emit("close", { code: 1008 });
       expect(overlay.filter((e) => e.type === "quiz").at(-1)).toEqual({ type: "quiz", view: null });
       expect(control.filter((e) => e.type === "quiz-notice").at(-1)).toEqual({
@@ -292,7 +301,7 @@ describe("RoomController", () => {
 
     it("操作窓や overlay が読み込み直したら、今のクイズの状態と画面を送り直す", async () => {
       const { controller } = await start();
-      controller.startQuiz(quizInput);
+      await startQuiz(controller);
       expect(controller.initialControlEvents()).toContainEqual({
         type: "quiz",
         state: expect.objectContaining({ kind: "open" }),

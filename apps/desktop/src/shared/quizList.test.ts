@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { moveQuiz, nextUpQuiz, removeQuiz, upsertQuiz } from "./quizList";
+import {
+  dropIndex,
+  lastAskedIndex,
+  moveQuiz,
+  nextUpQuiz,
+  removeQuiz,
+  upsertQuiz,
+} from "./quizList";
 import type { PreparedQuiz } from "./types";
 
 const quiz = (id: string, question = `問題 ${id}`): PreparedQuiz => ({
@@ -78,6 +85,37 @@ describe("用意した問題の一覧", () => {
     it("全部出していたら undefined", () => {
       expect(nextUpQuiz(abc, ["c", "b", "a"])).toBeUndefined();
       expect(nextUpQuiz([], [])).toBeUndefined();
+    });
+  });
+
+  describe("lastAskedIndex", () => {
+    it("最後に出した問題の、一覧での位置。いま出している問題を指す", () => {
+      expect(lastAskedIndex(abc, ["a", "c"])).toBe(2);
+      expect(lastAskedIndex(abc, ["c", "a"])).toBe(0);
+    });
+
+    it("何も出していない、または一覧に無いときは -1", () => {
+      expect(lastAskedIndex(abc, [])).toBe(-1);
+      expect(lastAskedIndex(abc, ["zzz"])).toBe(-1);
+    });
+  });
+
+  describe("dropIndex", () => {
+    it("行の上半分に落とせばその行の前、下半分なら後ろに入る (動かしたあとの位置)", () => {
+      expect(dropIndex(abc, "a", "c", false)).toBe(1);
+      expect(dropIndex(abc, "a", "c", true)).toBe(2);
+      expect(dropIndex(abc, "c", "a", false)).toBe(0);
+      expect(dropIndex(abc, "c", "a", true)).toBe(1);
+    });
+
+    it("自分の隣の境目に落としても、位置は変わらない", () => {
+      expect(dropIndex(abc, "b", "a", true)).toBe(1);
+      expect(dropIndex(abc, "b", "c", false)).toBe(1);
+    });
+
+    it("知らない ID なら null", () => {
+      expect(dropIndex(abc, "zzz", "a", false)).toBeNull();
+      expect(dropIndex(abc, "a", "zzz", false)).toBeNull();
     });
   });
 });
