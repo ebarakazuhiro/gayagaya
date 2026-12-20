@@ -107,7 +107,7 @@ pnpm run deploy
 GAYAGAYA_SERVER_URL=https://gayagaya.<サブドメイン>.workers.dev pnpm --filter @gayagaya/desktop run make
 ```
 
-zip は `apps/desktop/out/make/zip/darwin/arm64/` にできます。
+dmg は `apps/desktop/out/make/dmg/arm64/` にできます。
 パッケージしたアプリは `https://` の接続先しか受け付けません (ホスト用の鍵が暗号化されずに流れるため)。
 `GAYAGAYA_SERVER_URL` を付けずにビルドしたアプリは、起動時にエラーを出し、ルームを作れません。
 
@@ -156,7 +156,7 @@ zip は `apps/desktop/out/make/zip/darwin/arm64/` にできます。
 
 ## リリース
 
-リリースは GitHub Actions (`.github/workflows/release.yml`) がビルド・署名・公証・公開します。zip は 2 つ (Apple シリコン用と Intel 用) で、チェックサムが付きます。
+リリースは GitHub Actions (`.github/workflows/release.yml`) がビルド・署名・公証・公開します。dmg は 2 つ (Apple シリコン用と Intel 用) で、チェックサムが付きます。
 
 1. リポジトリごとに 1 回: `scripts/setup-release-env.sh` を実行します。`signing` と `release` の environment (どちらも `main` からだけデプロイできる) を作ります。そのあと、スクリプトが表示する secret と variable を設定します。Developer ID の証明書と App Store Connect の API キー (`signing` の secret)、`GAYAGAYA_SERVER_URL` (アプリに埋め込まれるので secret ではなく repository variable) です。
 2. `apps/desktop/package.json` の `version` を上げて、`main` に push します。`v<version>` の release・draft・tag が既にあれば何もしません。その version の tag がまだ無いあいだは、このファイルを変える push ならどれでもリリースが始まります (初回は今の version がそのまま出ます)。
