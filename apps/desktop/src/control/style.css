@@ -692,6 +692,11 @@ input:disabled {
   list-style: none;
 }
 
+/* 3 択のとき、1 つ余る最後の枠は 2 列ぶんの幅にして、空きマスを残さない。 */
+.quiz-chip:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .quiz-chip {
   display: flex;
   align-items: center;
@@ -852,7 +857,8 @@ button.quiz-edit {
   font-size: 20px;
 }
 
-button.quiz-add {
+button.quiz-add,
+button.quiz-add-choice {
   align-self: flex-start;
 }
 
