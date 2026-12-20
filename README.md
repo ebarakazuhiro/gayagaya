@@ -128,7 +128,7 @@ zip は `apps/desktop/out/make/zip/darwin/arm64/` にできます。
    GOOGLE_CLIENT_SECRET=<クライアント secret>
    ```
 
-   値は `.prod.vars` だけで渡し、デプロイのたびに `.prod.vars` に残しておいてください。入っていないデプロイでは、`wrangler.jsonc` が両方を空の vars として宣言しているので、Google ログインが無効になります。
+   `.prod.vars` に入れなかった secret は、前のデプロイの値が残ります (`--secrets-file` は追加で効きます)。Google の値を変えるときだけ `.prod.vars` に入れてください。`wrangler.jsonc` は両方を宣言していないので、デプロイで空の値に置き換わることはありません。ローカルの開発では `vite.config.ts` が開発サーバーのときだけ宣言し、`.dev.vars` から読みます。
 4. アプリで「Create room」の前に **Require Google sign-in** をチェックし、必要なら許可するドメインをカンマ区切りで入れます。
 
 参加者は Google でログインしてから、いつもどおりニックネームを決めます。サーバーは Google アカウントの検証済みのメールのドメインを確かめ、そのあとでメールアドレスを捨てます。
