@@ -41,7 +41,7 @@ describe("クイズの操作の出し分け", () => {
   it("つながっていないあいだは出題できず、理由を見せる。最終結果は出せる", () => {
     const controls = quizControls({ kind: "disconnected", room }, idle);
     expect(controls).toMatchObject({ canStart: false, canShowFinal: true });
-    expect(controls.hint).toContain("connected");
+    expect(controls.hint).toBe("disconnected");
   });
 
   it.each([
@@ -54,7 +54,7 @@ describe("クイズの操作の出し分け", () => {
       canClose: false,
       canShowFinal: false,
       canHide: false,
-      hint: "Quizzes can start once the room is connected.",
+      hint: "disconnected",
     });
   });
 });

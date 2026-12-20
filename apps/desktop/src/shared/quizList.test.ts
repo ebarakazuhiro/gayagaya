@@ -4,7 +4,7 @@ import {
   moveQuiz,
   removeQuiz,
   trackOpenId,
-  turnEndNote,
+  turnEndKind,
   turnQuiz,
   upsertQuiz,
 } from "./quizList";
@@ -72,23 +72,19 @@ describe("用意した問題の一覧", () => {
     });
   });
 
-  describe("turnEndNote", () => {
-    it("全問出していたら、All questions asked", () => {
-      expect(turnEndNote(abc, ["a", "b", "c"])).toBe("All questions asked");
-      expect(turnEndNote(abc, ["c", "a", "b"])).toBe("All questions asked");
+  describe("turnEndKind", () => {
+    it("全問出していたら、all-asked", () => {
+      expect(turnEndKind(abc, ["a", "b", "c"])).toBe("all-asked");
+      expect(turnEndKind(abc, ["c", "a", "b"])).toBe("all-asked");
     });
 
     it("最後の行を出しても、前の行が残っていれば、全問出したとは言わない", () => {
-      expect(turnEndNote(abc, ["c"])).toBe(
-        "End of the list. Tap a question to ask it again or skip back",
-      );
-      expect(turnEndNote(abc, ["a", "c"])).toBe(
-        "End of the list. Tap a question to ask it again or skip back",
-      );
+      expect(turnEndKind(abc, ["c"])).toBe("end-of-list");
+      expect(turnEndKind(abc, ["a", "c"])).toBe("end-of-list");
     });
 
     it("一覧にない ID は数えない", () => {
-      expect(turnEndNote(abc, ["a", "b", "zzz"])).not.toBe("All questions asked");
+      expect(turnEndKind(abc, ["a", "b", "zzz"])).not.toBe("all-asked");
     });
   });
 

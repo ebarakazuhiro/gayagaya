@@ -5,11 +5,9 @@ export type QuizControls = Readonly<{
   canClose: boolean;
   canShowFinal: boolean;
   canHide: boolean;
-  /** 使えないボタンがある理由。無ければ null。 */
-  hint: string | null;
+  /** 使えないボタンがある理由の種類 (文は画面が言語ごとに持つ)。無ければ null。 */
+  hint: "disconnected" | null;
 }>;
-
-const DISCONNECTED_HINT = "Quizzes can start once the room is connected.";
 
 /**
  * ルームとクイズの状態から、ボタンの使える・使えないを決める。
@@ -25,7 +23,7 @@ export const quizControls = (room: RoomState | null, quiz: QuizState): QuizContr
     canClose: live && open,
     canShowFinal: live && !open,
     canHide: live && (quiz.kind === "revealed" || quiz.kind === "ranking"),
-    hint: connected ? null : DISCONNECTED_HINT,
+    hint: connected ? null : "disconnected",
   };
 };
 
